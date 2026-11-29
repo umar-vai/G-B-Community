@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --port 8788",
-    "deploy": "wrangler deploy"
+    "dev": "node assemble.mjs && wrangler dev --port 8788",
+    "deploy": "node assemble.mjs && wrangler deploy"
   },
   "devDependencies": {
     "wrangler": "^4.169.0"

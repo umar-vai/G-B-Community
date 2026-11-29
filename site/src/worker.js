@@ -1,4 +1,4 @@
-// Static pages come from public/; only the version number needs code.
+// Static pages come from dist/ (see assemble.mjs); only the version number needs code.
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);

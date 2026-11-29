@@ -10,6 +10,8 @@ details, screenshots of real chats, or internal planning notes.
 - `desktop/` is a Telegram Desktop fork: follow `desktop/AGENTS.md`. All our
   code is in `desktop/Telegram/SourceFiles/gb/`; upstream files only get small
   `// GB:` hooks. Submodules are declared in the root `.gitmodules`.
+- `web/` is a Telegram Web A fork: follow `web/AGENTS.md`. Its build puts the
+  API id and hash into public JavaScript, so ask the user before publishing it.
 - The Windows executable keeps the name `Telegram.exe`: installed updaters
   replace that file name. The product name shown to people is G&B Community.
 - Cloudflare account `1fdb3252722874771d6dc733d7cd6cb4` only. Do not touch

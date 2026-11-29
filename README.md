@@ -16,8 +16,8 @@ An independent, unofficial app with no affiliation to Telegram. The desktop app 
 | `installer/` | installer and update publishing | working | runs with the app build |
 | `backend/` | API (Cloudflare Worker, D1, R2) | live | type check, then deploy |
 | `site/` | gnb.abdullahfahad.com (`/` and `/download`) | live | deploy |
+| `web/` | web app, a fork of Telegram Web A ([notes](web/README.md)) | builds, not published | build check; published with the site when `GB_WEB_LIVE` is `true` |
 | `design/` | sources for the theme, icons and logo | | |
-| web app | | not started | |
 | mobile app | | not started | |
 
 ## Shipping an update

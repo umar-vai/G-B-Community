@@ -2,6 +2,7 @@
 /.cache/
 /dist/
 /build/
+site/dist/
 /Libraries/
 /ThirdParty/
 node_modules/

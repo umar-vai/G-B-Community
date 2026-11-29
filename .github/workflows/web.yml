@@ -1,0 +1,42 @@
+# Checks that the web app builds. It publishes nothing: that is the Website workflow.
+name: Web app
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/web.yml']
+  pull_request:
+    paths: ['web/**', '.github/workflows/web.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      # Made-up credentials: this build is thrown away and cannot log in
+      - name: Build
+        run: node gb/build.mjs
+        env:
+          TELEGRAM_API_ID: '1'
+          TELEGRAM_API_HASH: '00000000000000000000000000000000'
+      - name: Put it together with the website
+        run: node ../site/assemble.mjs --web

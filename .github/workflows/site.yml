@@ -1,10 +1,12 @@
 # The website at gnb.abdullahfahad.com (home and /download).
+# With the repository variable GB_WEB_LIVE set to "true" the web app (web/) is
+# built and served at "/". Its JavaScript then shows the API id and hash to visitors.
 name: Website
 
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/site.yml']
+    paths: ['site/**', 'web/**', '.github/workflows/site.yml']
   workflow_dispatch:
 
 concurrency:
@@ -22,6 +24,7 @@ jobs:
         working-directory: site
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      GB_WEB_LIVE: ${{ vars.GB_WEB_LIVE }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -29,6 +32,23 @@ jobs:
           node-version: 24
       - run: npm ci --no-audit --no-fund
       - run: node --check src/worker.js
+      - name: Use the web app's Node
+        if: env.GB_WEB_LIVE == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.node-version
+      # Never upload this build as an artifact: it contains the API credentials
+      - name: Build the web app
+        if: env.GB_WEB_LIVE == 'true'
+        working-directory: web
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          npm ci --no-audit --no-fund
+          node gb/build.mjs
+      - name: Put the pages together
+        run: node assemble.mjs
       - name: Deploy
         if: github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != ''
         run: npx wrangler deploy

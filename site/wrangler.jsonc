@@ -8,7 +8,7 @@
   "routes": [{ "pattern": "gnb.abdullahfahad.com", "custom_domain": true }],
   "workers_dev": true,
   "assets": {
-    "directory": "public",
+    "directory": "dist",
     "binding": "ASSETS",
     "html_handling": "drop-trailing-slash",
     "run_worker_first": ["/download/version.json"]
