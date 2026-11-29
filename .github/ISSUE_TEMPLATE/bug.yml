@@ -1,0 +1,20 @@
+name: Bug report
+description: Something isn't working
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Don't include phone numbers, login codes or screenshots of private chats. Everyone can see this page.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What were you doing when it happened?
+  - type: input
+    id: version
+    attributes:
+      label: App version

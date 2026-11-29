@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gb-api",
+  "account_id": "1fdb3252722874771d6dc733d7cd6cb4",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gb-db",
+      "database_id": "fce3ce2c-1ff9-41a6-a346-776e7be4eae9",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "gb-media" }],
+  "vars": {
+    "BOT_USERNAME": "GnBfeedBot",
+    // Telegram user ids of moderators, comma separated.
+    "ADMIN_IDS": "",
+    "PUBLIC_URL": "https://gb-api.muhammadabdullahfahad5.workers.dev"
+  }
+  // Secrets (wrangler secret put): TG_BOT_TOKEN, TG_WEBHOOK_SECRET
+}

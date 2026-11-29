@@ -1,0 +1,20 @@
+# build outputs and caches
+/.cache/
+/dist/
+/build/
+/Libraries/
+/ThirdParty/
+node_modules/
+.wrangler/
+.claude/
+*.log
+p2pd/bin/
+*.gbpart
+
+# never commit secrets
+.dev.vars
+.env
+.env.*
+*.pem
+.keys/
+telegram-api.txt

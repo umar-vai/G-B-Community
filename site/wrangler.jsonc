@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gnb-web",
+  "account_id": "1fdb3252722874771d6dc733d7cd6cb4",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "routes": [{ "pattern": "gnb.abdullahfahad.com", "custom_domain": true }],
+  "workers_dev": true,
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash",
+    "run_worker_first": ["/download/version.json"]
+  },
+  "services": [{ "binding": "API", "service": "gb-api" }]
+}

@@ -1,0 +1,11 @@
+<RCC>
+  <qresource prefix="/gb/fonts">
+    <file alias="ChakraPetch-Medium.ttf">../../gb/fonts/ChakraPetch-Medium.ttf</file>
+    <file alias="ChakraPetch-SemiBold.ttf">../../gb/fonts/ChakraPetch-SemiBold.ttf</file>
+    <file alias="ChakraPetch-Bold.ttf">../../gb/fonts/ChakraPetch-Bold.ttf</file>
+    <file alias="IBMPlexSans-Variable.ttf">../../gb/fonts/IBMPlexSans-Variable.ttf</file>
+    <file alias="IBMPlexMono-Regular.ttf">../../gb/fonts/IBMPlexMono-Regular.ttf</file>
+    <file alias="IBMPlexMono-Medium.ttf">../../gb/fonts/IBMPlexMono-Medium.ttf</file>
+    <file alias="IBMPlexMono-SemiBold.ttf">../../gb/fonts/IBMPlexMono-SemiBold.ttf</file>
+  </qresource>
+</RCC>

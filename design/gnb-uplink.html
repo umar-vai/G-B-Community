@@ -1,0 +1,1028 @@
+<title>GnB Uplink</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one-screen console. Rail | header + stage | intel column, inside a thin HUD frame; chat dock floats bottom-right.
+   Committed single dark look (satellite downlink / phosphor monochrome, one signal-red accent). */
+:root {
+  --void: #040506;
+  --panel: #0a0d0f;
+  --panel-2: #10161a;
+  --line: rgba(214, 228, 236, .11);
+  --line-2: rgba(214, 228, 236, .26);
+  --ink: #e4ecf1;
+  --ink-dim: #8e9ba3;
+  --ink-faint: #56646c;
+  --signal: #ff3344;
+  --ok: #8ff0bf;
+  --warn: #ffc861;
+  --f-display: "Chakra Petch", "Bahnschrift", "Segoe UI", sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--void); color: var(--ink); font-family: var(--f-body); font-size: 14px; overflow: hidden; }
+* { box-sizing: border-box; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+.mono { font-family: var(--f-mono); }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* corner ticks: marks an element as an instrument panel */
+.ticks {
+  --t: var(--line-2);
+  background:
+    linear-gradient(var(--t), var(--t)) left top / 10px 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) left top / 1px 10px no-repeat,
+    linear-gradient(var(--t), var(--t)) right top / 10px 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) right top / 1px 10px no-repeat,
+    linear-gradient(var(--t), var(--t)) left bottom / 10px 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) left bottom / 1px 10px no-repeat,
+    linear-gradient(var(--t), var(--t)) right bottom / 10px 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) right bottom / 1px 10px no-repeat;
+}
+.label { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-faint); }
+
+.app {
+  height: 100%;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 316px;
+  grid-template-rows: 56px minmax(0, 1fr) 26px;
+  grid-template-areas: "rail top top" "rail stage intel" "status status status";
+  gap: 0 12px;
+  position: relative;
+}
+body.m-nvg .app { filter: url(#nvg); }
+body.m-flir .app { filter: url(#flir); }
+body.m-crt .app { filter: contrast(1.12) brightness(1.05); }
+body.m-crt .app * { text-shadow: .6px 0 rgba(255, 40, 60, .35), -.6px 0 rgba(40, 200, 255, .35); }
+
+/* scanlines + vignette, always on, stronger in CRT */
+.fx { position: fixed; inset: 0; pointer-events: none; z-index: 50;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px),
+              radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%); }
+body.m-crt .fx { background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px),
+              radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.8) 100%); }
+.sweep { position: fixed; left: 0; right: 0; height: 120px; top: -120px; z-index: 49; pointer-events: none;
+  background: linear-gradient(transparent, rgba(220,235,245,.035), transparent); animation: sweep 7s linear infinite; }
+@keyframes sweep { to { transform: translateY(calc(100vh + 240px)); } }
+
+/* ---------- rail ---------- */
+.rail { grid-area: rail; display: flex; flex-direction: column; align-items: center; gap: 6px; border-right: 1px solid var(--line); padding-right: 10px; }
+.glyph { width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; white-space: nowrap; margin-bottom: 14px; font-family: var(--f-display); font-weight: 700; font-size: 17px; letter-spacing: .04em; }
+.glyph span { color: var(--signal); }
+.navbtn { width: 62px; padding: 10px 0 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--ink-faint); position: relative; }
+.navbtn svg { width: 22px; height: 22px; }
+.navbtn b { font-family: var(--f-mono); font-weight: 500; font-size: 9.5px; letter-spacing: .14em; }
+.navbtn:hover { color: var(--ink-dim); }
+.navbtn[aria-current="page"] { color: var(--ink); }
+.navbtn[aria-current="page"]::before { content: ""; position: absolute; left: -10px; top: 12px; bottom: 12px; width: 2px; background: var(--signal); }
+.navbtn .dot { position: absolute; top: 6px; right: 12px; min-width: 15px; height: 15px; padding: 0 3px; font: 500 9.5px/15px var(--f-mono); background: var(--signal); color: #fff; }
+.rail .spacer { flex: 1; }
+
+/* ---------- top ---------- */
+.top { grid-area: top; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--line); min-width: 0; }
+.search { flex: 0 1 280px; min-width: 0; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--line); background: var(--panel); }
+.search span { font: 500 11px var(--f-mono); color: var(--signal); }
+.search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-family: var(--f-mono); font-size: 12.5px; }
+.search input::placeholder { color: var(--ink-faint); }
+.tabs { display: flex; gap: 2px; flex: 1; justify-content: center; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tab { height: 56px; padding: 0 16px; display: flex; align-items: center; gap: 8px; color: var(--ink-faint); border-bottom: 2px solid transparent; white-space: nowrap; font: 500 11px var(--f-mono); letter-spacing: .12em; }
+.tab svg { width: 18px; height: 18px; }
+.tab:hover { color: var(--ink-dim); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.telemetry { display: flex; gap: 16px; font: 11px var(--f-mono); color: var(--ink-dim); white-space: nowrap; }
+.telemetry i { font-style: normal; color: var(--ink-faint); margin-right: 5px; }
+.ibtn { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--line); background: var(--panel); position: relative; color: var(--ink-dim); flex: none; }
+.ibtn:hover { color: var(--ink); border-color: var(--line-2); }
+.ibtn svg { width: 18px; height: 18px; }
+.ibtn .dot { position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 3px; background: var(--signal); color: #fff; font: 500 9.5px/16px var(--f-mono); }
+.me { width: 38px; height: 38px; flex: none; }
+.actions { display: flex; gap: 8px; }
+
+/* ---------- stage ---------- */
+.stage { grid-area: stage; min-width: 0; min-height: 0; overflow-y: auto; padding: 18px 4px 90px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.view { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.view.wide { max-width: 920px; }
+.vhead { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.vhead h1 { margin: 0; font: 600 22px/1.1 var(--f-display); letter-spacing: .04em; text-transform: uppercase; text-wrap: balance; }
+.vhead p { margin: 4px 0 0; color: var(--ink-dim); font-size: 13px; }
+
+.card { background: var(--panel); border: 1px solid var(--line); position: relative; }
+.card.ticks { border-color: transparent; background-color: var(--panel); }
+
+/* composer */
+.composer { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.composer .row { display: flex; gap: 12px; align-items: center; }
+.composer input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; background: var(--void); border: 1px solid var(--line); outline: 0; font-size: 14px; }
+.composer input::placeholder { color: var(--ink-faint); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { height: 28px; padding: 0 10px; border: 1px solid var(--line); font: 500 10.5px var(--f-mono); letter-spacing: .12em; color: var(--ink-dim); display: inline-flex; align-items: center; gap: 6px; }
+.chip:hover, .chip[aria-pressed="true"] { color: var(--ink); border-color: var(--line-2); }
+.chip .k { width: 6px; height: 6px; background: currentColor; }
+.chip.need .k { background: var(--warn); }
+.chip.have .k { background: var(--ok); }
+
+/* avatars: initials in a square with a scan pattern */
+.av { width: 40px; height: 40px; flex: none; display: grid; place-items: center; font: 600 13px var(--f-display); letter-spacing: .04em; color: var(--ink); position: relative;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 3px), var(--panel-2); border: 1px solid var(--line-2); }
+.av.sm { width: 30px; height: 30px; font-size: 11px; }
+.av.on::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; background: var(--ok); border: 2px solid var(--panel); }
+
+/* posts */
+.post { padding: 14px 16px 6px; display: flex; flex-direction: column; gap: 12px; }
+.phead { display: flex; gap: 12px; align-items: center; }
+.phead .who { flex: 1; min-width: 0; }
+.phead .who b { display: block; font-weight: 600; font-size: 14.5px; }
+.phead .who span { font: 11px var(--f-mono); color: var(--ink-faint); letter-spacing: .04em; }
+.ptext { margin: 0; line-height: 1.55; font-size: 14.5px; max-width: 65ch; }
+.tag { font: 500 10px var(--f-mono); letter-spacing: .16em; padding: 3px 7px; border: 1px solid currentColor; }
+.tag.need { color: var(--warn); }
+.tag.have { color: var(--ok); }
+.fileblk { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px; background: var(--void); border: 1px solid var(--line); }
+.ficon { width: 46px; height: 54px; border: 1px solid var(--line-2); display: grid; place-items: end center; padding-bottom: 6px; font: 500 9.5px var(--f-mono); letter-spacing: .1em; color: var(--ink-dim); clip-path: polygon(0 0, 70% 0, 100% 22%, 100% 100%, 0 100%); background: var(--panel-2); }
+.fmeta { min-width: 0; }
+.fmeta b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fmeta span { font: 11px var(--f-mono); color: var(--ink-faint); }
+.btn { height: 34px; padding: 0 14px; border: 1px solid var(--line-2); font: 500 11px var(--f-mono); letter-spacing: .12em; color: var(--ink); white-space: nowrap; }
+.btn:hover { background: var(--ink); color: var(--void); }
+.btn.hot { border-color: var(--signal); color: var(--signal); }
+.btn.hot:hover { background: var(--signal); color: #fff; }
+.img { aspect-ratio: 16 / 8; max-width: 100%; border: 1px solid var(--line); position: relative; overflow: hidden; background: #000; }
+.img canvas { width: 100%; height: 100%; display: block; }
+.img .cap { position: absolute; left: 10px; bottom: 8px; font: 10.5px var(--f-mono); color: var(--ink-dim); letter-spacing: .08em; }
+
+.summary { display: flex; justify-content: space-between; align-items: center; font: 11.5px var(--f-mono); color: var(--ink-dim); padding-top: 2px; }
+.summary .rx { display: flex; align-items: center; gap: 8px; }
+.summary .em { display: flex; }
+.summary .em span { width: 22px; height: 22px; display: grid; place-items: center; font-size: 13px; background: var(--panel-2); border: 1px solid var(--line-2); margin-left: -5px; }
+.summary .em span:first-child { margin-left: 0; }
+.pactions { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); position: relative; }
+.pact { height: 42px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--ink-dim); font: 500 11px var(--f-mono); letter-spacing: .12em; position: relative; }
+.pact:hover { color: var(--ink); background: rgba(255,255,255,.03); }
+.pact svg { width: 17px; height: 17px; }
+.pact .emo { font-size: 16px; letter-spacing: 0; }
+.pact.on { color: var(--ink); }
+.pill { position: absolute; bottom: 46px; left: 6px; display: flex; gap: 2px; padding: 6px; background: var(--panel-2); border: 1px solid var(--line-2); z-index: 5; box-shadow: 0 12px 30px rgba(0,0,0,.6); }
+.pill button { width: 38px; height: 38px; font-size: 22px; display: grid; place-items: center; transition: transform .12s; }
+.pill button:hover { transform: translateY(-4px) scale(1.18); }
+.cprev { display: flex; gap: 10px; padding: 10px 0 4px; border-top: 1px solid var(--line); }
+.cprev .bub { background: var(--panel-2); padding: 8px 12px; font-size: 13.5px; line-height: 1.45; min-width: 0; }
+.cprev .bub b { display: block; font-size: 12.5px; margin-bottom: 2px; }
+.creply { display: flex; gap: 10px; align-items: center; padding: 4px 0 10px; }
+.creply input { flex: 1; min-width: 0; height: 34px; background: var(--void); border: 1px solid var(--line); padding: 0 12px; outline: 0; font-size: 13px; }
+
+/* downloader */
+.linkbar { display: flex; gap: 8px; padding: 12px; flex-wrap: wrap; }
+.linkbar input { flex: 1 1 260px; min-width: 0; height: 42px; background: var(--void); border: 1px solid var(--line); padding: 0 12px; outline: 0; font-family: var(--f-mono); font-size: 13px; }
+.linkbar .btn { height: 42px; }
+.task { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.task:last-child { border-bottom: 0; }
+.task .t { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.task .t b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { height: 6px; display: grid; grid-template-columns: repeat(40, 1fr); gap: 2px; }
+.bar i { background: var(--line); }
+.bar i.f { background: var(--ink); }
+.bar.done i { background: var(--ok); }
+.task .meta { font: 11px var(--f-mono); color: var(--ink-faint); display: flex; gap: 14px; flex-wrap: wrap; }
+.task .ctl { display: flex; gap: 6px; }
+.split { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; }
+.term { padding: 12px 14px; font: 11.5px/1.65 var(--f-mono); color: var(--ink-dim); height: 260px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+.term div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.term .hi { color: var(--ink); }
+.term .ok { color: var(--ok); }
+.term .wa { color: var(--warn); }
+.graph { height: 120px; display: flex; align-items: flex-end; gap: 3px; padding: 12px 14px; }
+.graph i { flex: 1; background: var(--ink-dim); min-height: 2px; transition: height .4s; }
+.graph i:last-child { background: var(--signal); }
+.kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.kv div { padding: 10px 14px; border-right: 1px solid var(--line); }
+.kv div:last-child { border-right: 0; }
+.kv b { display: block; font: 600 18px var(--f-display); margin-top: 2px; }
+.pane-h { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+
+/* chats */
+.chatgrid { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 560px; }
+.clist { border-right: 1px solid var(--line); }
+.citem { display: flex; gap: 10px; align-items: center; padding: 11px 12px; width: 100%; text-align: left; border-bottom: 1px solid var(--line); }
+.citem:hover, .citem[aria-current="true"] { background: rgba(255,255,255,.035); }
+.citem .c { flex: 1; min-width: 0; }
+.citem .c b { display: block; font-weight: 500; font-size: 13.5px; }
+.citem .c span { display: block; font-size: 12.5px; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.citem time { font: 10.5px var(--f-mono); color: var(--ink-faint); }
+.conv { display: flex; flex-direction: column; min-width: 0; }
+.msgs { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.msg { width: fit-content; max-width: 72%; padding: 8px 12px; background: var(--panel-2); border: 1px solid var(--line); font-size: 13.5px; line-height: 1.45; }
+.msg.me { align-self: flex-end; background: #172027; border-color: var(--line-2); }
+.msg small { display: block; font: 10px var(--f-mono); color: var(--ink-faint); margin-top: 4px; text-align: right; }
+.msg .lnk { font-family: var(--f-mono); font-size: 12px; color: var(--ok); word-break: break-all; }
+.compose { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
+.compose input { flex: 1; min-width: 0; height: 38px; background: var(--void); border: 1px solid var(--line); padding: 0 12px; outline: 0; }
+
+/* transfers */
+.xfer { padding: 14px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--line); }
+.xfer:last-child { border-bottom: 0; }
+.xrow { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+.xrow b { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.route { font: 500 10px var(--f-mono); letter-spacing: .14em; padding: 2px 6px; border: 1px solid var(--line-2); color: var(--ink-dim); }
+.route.lan { color: var(--ok); border-color: currentColor; }
+
+/* ---------- intel ---------- */
+.intel { grid-area: intel; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 0 90px; scrollbar-width: none; }
+.globe { aspect-ratio: 1; max-width: 100%; position: relative; }
+.globe canvas { width: 100%; height: 100%; display: block; }
+.globe .hud { position: absolute; inset: 8px 10px auto; display: flex; justify-content: space-between; font: 10px var(--f-mono); letter-spacing: .12em; color: var(--ink-faint); }
+.globe .hud.b { inset: auto 10px 8px; }
+.sect { display: flex; flex-direction: column; gap: 8px; }
+.sect h2 { margin: 0; display: flex; justify-content: space-between; align-items: center; }
+.req { display: flex; gap: 10px; padding: 10px; align-items: center; }
+.req .c { flex: 1; min-width: 0; }
+.req .c b { display: block; font-weight: 500; font-size: 13.5px; }
+.req .c span { font: 10.5px var(--f-mono); color: var(--ink-faint); }
+.req .bs { display: flex; gap: 6px; margin-top: 8px; }
+.req .btn { height: 28px; padding: 0 10px; font-size: 10px; }
+.contact { display: flex; gap: 10px; align-items: center; padding: 6px 4px; width: 100%; text-align: left; }
+.contact:hover { background: rgba(255,255,255,.035); }
+.contact b { flex: 1; font-weight: 500; font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contact span { font: 10px var(--f-mono); color: var(--ink-faint); }
+
+/* ---------- status bar ---------- */
+.status { grid-area: status; display: flex; gap: 18px; align-items: center; border-top: 1px solid var(--line); font: 10.5px var(--f-mono); letter-spacing: .08em; color: var(--ink-faint); white-space: nowrap; overflow: hidden; }
+.status .g { color: var(--ok); }
+.status .r { color: var(--signal); }
+.status .push { margin-left: auto; }
+.modes { display: flex; gap: 2px; }
+.modes button { padding: 2px 7px; font: 500 10px var(--f-mono); letter-spacing: .1em; color: var(--ink-faint); border: 1px solid transparent; }
+.modes button[aria-pressed="true"] { color: var(--ink); border-color: var(--line-2); }
+
+/* ---------- chat dock ---------- */
+.dock { position: fixed; right: calc(max(16px, env(safe-area-inset-right, 0px)) + 330px); bottom: calc(40px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 10px; align-items: flex-end; z-index: 30; }
+.cw { width: 320px; height: 420px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line-2); box-shadow: 0 20px 60px rgba(0,0,0,.7); }
+.cw .h { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.cw .h b { flex: 1; font-weight: 600; font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw .h span { display: block; font: 10px var(--f-mono); color: var(--ok); font-weight: 400; }
+.cw .h button { width: 28px; height: 28px; color: var(--ink-dim); display: grid; place-items: center; }
+.cw .h button:hover { color: var(--signal); }
+.cw .msgs { padding: 12px; }
+.cw .msg { max-width: 82%; font-size: 13px; }
+.heads { position: fixed; right: calc(max(16px, env(safe-area-inset-right, 0px)) + 334px); bottom: calc(470px + env(safe-area-inset-bottom, 0px)); display: none; }
+
+.pop { position: absolute; top: 62px; right: 0; width: 340px; max-width: calc(100vw - 32px); background: var(--panel); border: 1px solid var(--line-2); z-index: 40; box-shadow: 0 20px 60px rgba(0,0,0,.7); }
+.pop .citem:last-child { border-bottom: 0; }
+.topwrap { position: relative; display: flex; gap: 8px; }
+
+.sample { font: 10px var(--f-mono); letter-spacing: .14em; color: var(--ink-faint); border: 1px dashed var(--line-2); padding: 2px 6px; }
+
+@media (max-width: 1180px) {
+  .app { grid-template-columns: 76px minmax(0, 1fr); grid-template-areas: "rail top" "rail stage" "status status"; }
+  .intel { display: none; }
+  .dock { right: max(16px, env(safe-area-inset-right, 0px)); }
+  .telemetry .opt { display: none; }
+}
+@media (max-width: 860px) {
+  .telemetry { display: none; }
+  .split, .chatgrid { grid-template-columns: minmax(0, 1fr); }
+  .clist { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+@media (max-width: 640px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 58px; grid-template-areas: "top" "stage" "rail"; padding-block: 8px 0; }
+  .status { display: none; }
+  .rail { flex-direction: row; border-right: 0; border-top: 1px solid var(--line); padding: 0 0 env(safe-area-inset-bottom, 0px); justify-content: space-around; gap: 0; }
+  .glyph, .rail .spacer, .rail .settings { display: none; }
+  .navbtn { width: auto; flex: 1; }
+  .navbtn[aria-current="page"]::before { left: 20%; right: 20%; top: -1px; bottom: auto; width: auto; height: 2px; }
+  .top { flex-wrap: wrap; gap: 8px; padding-bottom: 8px; }
+  .search { flex: 1 1 100%; order: 3; }
+  .tabs { order: 4; flex: 1 1 100%; justify-content: flex-start; }
+  .tab { height: 40px; padding: 0 10px; }
+  .top .actions { margin-left: auto; }
+  .dock { left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+  .cw { width: 100%; height: 60vh; }
+  .cw:not(:last-child) { display: none; }
+  .task, .fileblk { grid-template-columns: 40px minmax(0, 1fr); }
+  .task .ctl, .fileblk .btn { grid-column: 1 / -1; }
+  .kv b { font-size: 15px; }
+  .stage { padding-bottom: 20px; }
+}
+
+/* ===== Feed v2 (clean, roomy, technical) ===== */
+.view.feed { max-width: 640px; gap: 18px; }
+.strip { display: flex; gap: 16px; overflow-x: auto; padding: 16px 18px; scrollbar-width: none; }
+.strip button { flex: none; width: 66px; display: flex; flex-direction: column; align-items: center; gap: 8px; font: 10px var(--f-mono); letter-spacing: .08em; color: var(--ink-dim); }
+.strip button span { max-width: 66px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip .av { width: 54px; height: 54px; font-size: 16px; }
+.strip .ring { padding: 3px; border: 1px solid var(--line-2); }
+.strip .ring.live { border-color: var(--signal); }
+.ftabs { display: flex; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.ftab { padding: 13px 16px; font: 500 11px var(--f-mono); letter-spacing: .14em; color: var(--ink-faint); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.ftab:hover { color: var(--ink-dim); }
+.ftab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--signal); }
+.post2 { padding: 22px 24px 6px; display: flex; flex-direction: column; gap: 16px; }
+.ph { display: flex; gap: 14px; align-items: center; }
+.ph .av { width: 46px; height: 46px; }
+.ph .who { flex: 1; min-width: 0; text-align: left; }
+.ph .who .nm { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15.5px; }
+.ph .who:hover .nm { text-decoration: underline; text-underline-offset: 3px; }
+.tg { font: 500 9px/1 var(--f-mono); letter-spacing: .1em; padding: 3px 4px; border: 1px solid var(--line-2); color: var(--ink-dim); text-decoration: none; }
+.ph .meta { margin-top: 3px; font: 10.5px var(--f-mono); letter-spacing: .1em; color: var(--ink-faint); text-transform: uppercase; }
+.ph .meta b { color: var(--ink-dim); font-weight: 400; }
+.ph .more { width: 34px; height: 34px; color: var(--ink-faint); font-size: 18px; }
+.ptext2 { margin: 0; font-size: 15px; line-height: 1.65; max-width: 62ch; }
+.payload { border: 1px solid var(--line); background: var(--void); }
+.payload .ptop { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 16px; }
+.payload .ptop b { display: block; font-weight: 500; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.payload .ptop span { font: 10.5px var(--f-mono); letter-spacing: .1em; color: var(--ink-faint); }
+.specs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.specs div { padding: 10px 16px; border-right: 1px solid var(--line); min-width: 0; }
+.specs div:last-child { border-right: 0; }
+.specs b { display: block; margin-top: 3px; font: 500 13px var(--f-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rxline { display: flex; justify-content: space-between; align-items: center; gap: 12px; font: 11px var(--f-mono); letter-spacing: .06em; color: var(--ink-dim); }
+.rxline .em { display: flex; gap: 2px; margin-right: 8px; }
+.rxline .em span { font-size: 14px; }
+.rxline .l { display: flex; align-items: center; }
+.topc { display: flex; gap: 12px; padding: 14px 0 2px; border-top: 1px solid var(--line); }
+.topc .av { width: 32px; height: 32px; font-size: 11px; }
+.topc .bub { min-width: 0; }
+.topc .bub b { font-size: 13px; margin-right: 6px; }
+.topc .bub p { margin: 2px 0 0; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.vall { align-self: flex-start; font: 10.5px var(--f-mono); letter-spacing: .12em; color: var(--ink-faint); padding: 4px 0; }
+.vall:hover { color: var(--ink); }
+.img2 { aspect-ratio: 16 / 9; max-width: 100%; position: relative; overflow: hidden; background: #000; border: 1px solid var(--line); }
+.img2 canvas { width: 100%; height: 100%; display: block; }
+.img2 .cap { position: absolute; left: 12px; bottom: 10px; font: 10px var(--f-mono); color: var(--ink-dim); letter-spacing: .1em; }
+
+/* ===== Profile ===== */
+.view.pf { max-width: 1000px; gap: 18px; }
+.cover { height: 230px; position: relative; overflow: hidden; background: #000; border: 1px solid var(--line); }
+.cover canvas { width: 100%; height: 100%; display: block; }
+.cover .pulse { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 1px solid var(--signal); border-radius: 50%; pointer-events: none; animation: pulse 2.2s ease-out infinite; }
+@keyframes pulse { from { transform: scale(1); opacity: 1; } to { transform: scale(5); opacity: 0; } }
+.cover .hud { position: absolute; display: flex; justify-content: space-between; left: 16px; right: 16px; font: 10px var(--f-mono); letter-spacing: .14em; color: var(--ink-dim); }
+.cover .hud.t { top: 12px; }
+.cover .hud.b { bottom: 12px; }
+.pfhead { display: flex; gap: 24px; align-items: flex-end; padding: 0 24px; margin-top: -78px; position: relative; flex-wrap: wrap; }
+.av.xl { width: 150px; height: 150px; font-size: 44px; border-color: var(--line-2); box-shadow: 0 0 0 6px var(--void); }
+.pfid { flex: 1; min-width: 220px; padding-bottom: 6px; }
+.pfid h1 { margin: 0; font: 600 30px/1.1 var(--f-display); letter-spacing: .02em; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; text-wrap: balance; }
+.pfid .h { margin-top: 6px; font: 12px var(--f-mono); color: var(--ink-dim); letter-spacing: .06em; }
+.pfid p { margin: 10px 0 0; color: var(--ink-dim); max-width: 56ch; line-height: 1.55; }
+.pfact { display: flex; gap: 8px; padding-bottom: 8px; flex-wrap: wrap; }
+.stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.stats div { padding: 16px 18px; border-right: 1px solid var(--line); min-width: 0; }
+.stats div:last-child { border-right: 0; }
+.stats b { display: block; margin-top: 4px; font: 600 22px var(--f-display); letter-spacing: .02em; }
+.pfbody { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; align-items: start; }
+.side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.side .card { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.kvrow { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
+.kvrow span:first-child { font: 10.5px var(--f-mono); letter-spacing: .12em; color: var(--ink-faint); text-transform: uppercase; padding-top: 2px; white-space: nowrap; }
+.kvrow span:last-child { text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.spark { width: 100%; height: 60px; display: block; }
+.fgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.fgrid button { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-dim); text-align: left; min-width: 0; }
+.fgrid .av { width: 100%; height: auto; aspect-ratio: 1; font-size: 18px; }
+.fgrid span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pftabs { display: flex; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.pfposts { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+@media (max-width: 860px) {
+  .pfbody { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stats div:nth-child(3) { border-right: 0; }
+  .stats div:nth-child(-n+3) { border-bottom: 1px solid var(--line); }
+}
+@media (max-width: 640px) {
+  .post2 { padding: 18px 16px 6px; }
+  .specs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .specs div:nth-child(2) { border-right: 0; }
+  .specs div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+  .payload .ptop { grid-template-columns: 44px minmax(0, 1fr); }
+  .payload .ptop .btn { grid-column: 1 / -1; }
+  .cover { height: 160px; }
+  .pfhead { margin-top: -56px; padding: 0 12px; gap: 14px; }
+  .av.xl { width: 104px; height: 104px; font-size: 32px; }
+  .pfid h1 { font-size: 24px; }
+  .stats b { font-size: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sweep, .cover .pulse { display: none; }
+  .pill button, .graph i { transition: none; }
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="nvg" color-interpolation-filters="sRGB">
+    <feColorMatrix type="saturate" values="0"/>
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues="0 0.05 0.25 0.7"/>
+      <feFuncG type="table" tableValues="0.02 0.45 0.85 1"/>
+      <feFuncB type="table" tableValues="0 0.08 0.25 0.6"/>
+    </feComponentTransfer>
+  </filter>
+  <filter id="flir" color-interpolation-filters="sRGB">
+    <feColorMatrix type="saturate" values="0"/>
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues="0.02 0.3 0.75 0.95 1 1"/>
+      <feFuncG type="table" tableValues="0 0 0.08 0.45 0.82 1"/>
+      <feFuncB type="table" tableValues="0.06 0.42 0.38 0.05 0.2 0.95"/>
+    </feComponentTransfer>
+  </filter>
+</svg>
+
+<div class="app" id="app">
+  <nav class="rail" aria-label="Sections">
+    <div class="glyph ticks">G<span>&amp;</span>B</div>
+    <button class="navbtn" data-view="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 17v3h16v-3"/></svg><b>HOME</b><span class="dot">2</span></button>
+    <button class="navbtn" data-view="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="2.2"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4m8.4 0a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2m14.2 0a10 10 0 0 1 0 14.2"/></svg><b>FEED</b></button>
+    <button class="navbtn" data-view="chats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><b>CHATS</b><span class="dot">3</span></button>
+    <button class="navbtn" data-view="transfers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><b>XFER</b></button>
+    <div class="spacer"></div>
+    <button class="navbtn settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><b>SYS</b></button>
+  </nav>
+
+  <header class="top">
+    <label class="search"><span>Q//</span><input id="q" placeholder="Search people, files, groups" aria-label="Search"></label>
+    <div class="tabs" role="tablist" id="tabs">
+      <button class="tab" role="tab" aria-selected="true" data-filter="all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>FEED</button>
+      <button class="tab" role="tab" aria-selected="false" data-filter="need"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>NEED</button>
+      <button class="tab" role="tab" aria-selected="false" data-filter="have"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>HAVE</button>
+      <button class="tab" role="tab" aria-selected="false" data-filter="groups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3 19c.8-3.2 3.2-5 6-5s5.2 1.8 6 5m1-4.6c2.2.2 3.8 1.7 4.4 4.6"/></svg>GROUPS</button>
+      <button class="tab" role="tab" aria-selected="false" data-filter="trending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m3 17 6-6 4 4 8-8M15 7h6v6"/></svg>TRENDING</button>
+    </div>
+    <div class="telemetry tnum">
+      <span><i>SIG</i><b id="sig">-71</b> dBm</span>
+      <span class="opt"><i>POS</i>23.81N 90.41E</span>
+      <span><i>UTC</i><b id="clock">00:00:00</b></span>
+    </div>
+    <div class="topwrap actions">
+      <button class="ibtn" id="btnComms" aria-label="Messages" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3.5c-4.9 0-8.5 3.5-8.5 8 0 2.4 1 4.5 2.7 6V21l3-1.6c.9.3 1.8.4 2.8.4 4.9 0 8.5-3.5 8.5-8s-3.6-8.3-8.5-8.3z"/><path d="m7.5 13.5 3-3 2.3 2 3.7-3"/></svg><span class="dot">3</span></button>
+      <button class="ibtn" id="btnNotif" aria-label="Notifications" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><span class="dot">5</span></button>
+      <button class="av me ticks" data-profile="Rafiq Hasan" title="Profile (sample)">YOU</button>
+      <div class="pop" id="pop" hidden></div>
+    </div>
+  </header>
+
+  <main class="stage" id="stage"></main>
+
+  <aside class="intel" aria-label="Network">
+    <div class="globe card ticks">
+      <canvas id="globe" aria-label="Peers on the GnB network"></canvas>
+      <div class="hud"><span>UPLINK // MESH</span><span id="peerCount">7 PEERS</span></div>
+      <div class="hud b tnum"><span id="rot">LON 090.41</span><span>DERP SIN 38ms</span></div>
+    </div>
+    <section class="sect">
+      <h2 class="label">Friend requests <span class="sample">SAMPLE</span></h2>
+      <div class="req card" id="req">
+        <div class="av">TA</div>
+        <div class="c"><b>Tanvir Ahmed</b><span>12 MUTUAL · 3D AGO</span>
+          <div class="bs"><button class="btn hot" data-req="ok">CONFIRM</button><button class="btn" data-req="no">DELETE</button></div>
+        </div>
+      </div>
+    </section>
+    <section class="sect">
+      <h2 class="label">Contacts <span id="onlineN">5 ONLINE</span></h2>
+      <div id="contacts"></div>
+    </section>
+  </aside>
+
+  <footer class="status tnum">
+    <span><span class="g">●</span> YT-DLP 2026.11.23</span>
+    <span><span class="g">●</span> FFMPEG 8.0</span>
+    <span><span class="g">●</span> P2PD LAN READY</span>
+    <span><span class="r">●</span> REC</span>
+    <span id="thru">↓ 0.0 MB/s</span>
+    <span class="push">CONCEPT PREVIEW · SAMPLE DATA</span>
+    <span class="modes" role="group" aria-label="Display mode">
+      <button data-mode="normal" aria-pressed="true">NORMAL</button>
+      <button data-mode="crt" aria-pressed="false">CRT</button>
+      <button data-mode="nvg" aria-pressed="false">NVG</button>
+      <button data-mode="flir" aria-pressed="false">FLIR</button>
+    </span>
+  </footer>
+</div>
+<div class="dock" id="dock"></div>
+<div class="sweep" aria-hidden="true"></div>
+<div class="fx" aria-hidden="true"></div>
+
+<script>
+(() => {
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ini = n => n.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+
+/* ---------- sample data ---------- */
+const people = [
+  { n: 'Nusrat Jahan', on: 1, last: 'Sent: gb://transfer/…', t: '02:05' },
+  { n: 'Rafiq Hasan', on: 1, last: 'The 4K cut is ready', t: '01:48' },
+  { n: 'Sadia Karim', on: 0, last: 'Thanks for the notes!', t: 'YEST' },
+  { n: 'Imran Chowdhury', on: 1, last: 'Can you seed the ISO?', t: 'YEST' },
+  { n: 'Farhan Siddiqui', on: 1, last: 'ok', t: 'MON' },
+  { n: 'Mehjabin Ara', on: 1, last: 'Voice message', t: 'SUN' },
+];
+const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🔥', '🙏'];
+const posts = [
+  { id: 1, who: 'Rafiq Hasan', when: '14 MIN AGO', kind: 'have', text: 'Full Sundarbans documentary, 4K master with Bangla subtitles. Ask and I will send it straight to your PC over the mesh.',
+    city: 'DHAKA', shares: 18, file: { name: 'Sundarbans_Documentary_4K_BN.mkv', ext: 'MKV', specs: [['SIZE', '38.4 GB'], ['SHA-256', '7f3a…c91e'], ['SEEDS', '14'], ['EST. LAN', '6 MIN']] }, rx: 214, top: ['👍', '❤️', '🔥'], mine: null, comments: 31,
+    cprev: { who: 'Sadia Karim', text: 'Downloaded at 96 MB/s on the campus Wi-Fi. Unreal.' } },
+  { id: 2, who: 'Imran Chowdhury', when: '41 MIN AGO', kind: 'need', text: 'Need the CSE 3102 lab manual (Signals & Systems), 2025 edition. PDF or scans, anything helps.',
+    city: 'CHATTOGRAM', shares: 4, file: { name: 'CSE3102_Lab_Manual_2025.pdf', ext: 'PDF', specs: [['FORMAT', 'PDF / SCAN'], ['EDITION', '2025'], ['ALSO NEED', '6'], ['OFFERS', '1']] }, rx: 48, top: ['🙏', '👍'], mine: '🙏', comments: 9,
+    cprev: { who: 'Mehjabin Ara', text: 'I have the 2024 one, uploading it to my Drive now.' } },
+  { id: 3, who: 'Nusrat Jahan', when: '2 H AGO', kind: 'post', city: 'DHAKA', shares: 64, text: 'Night shoot from the Hatirjheel bridge. Raw files available in the group.', img: 1, rx: 1093, top: ['❤️', '😮', '👍'], mine: null, comments: 120,
+    cprev: { who: 'Farhan Siddiqui', text: 'This looks like a frame from a sci-fi film.' } },
+  { id: 4, who: 'Rafiq Hasan', when: '1 D AGO', kind: 'have', city: 'DHAKA', shares: 9, text: 'Bangla subtitles pack for 120 classic films, synced and checked.',
+    file: { name: 'Bangla_Classic_Subtitles_v3.zip', ext: 'ZIP', specs: [['SIZE', '182 MB'], ['SHA-256', 'a01c…77e2'], ['SEEDS', '31'], ['EST. LAN', '<1 MIN']] }, rx: 402, top: ['❤️', '🙏'], mine: null, comments: 22,
+    cprev: { who: 'Imran Chowdhury', text: 'Lifesaver. Thank you!' } },
+];
+const tasks = [
+  { name: 'Sundarbans_Documentary_4K_BN.mkv', src: 'youtube.com', ext: 'MKV', size: 2.41, p: .61, sp: 9.8, st: 'run' },
+  { name: 'ubuntu-26.04-desktop-amd64.iso', src: 'releases.ubuntu.com', ext: 'ISO', size: 6.12, p: .23, sp: 14.2, st: 'run' },
+  { name: 'Lecture_07_Signals_and_Systems.mkv', src: 'drive.google.com', ext: 'MKV', size: .84, p: 1, sp: 0, st: 'done' },
+  { name: 'podcast_episode_112.m4a', src: 'soundcloud.com', ext: 'M4A', size: .11, p: 0, sp: 0, st: 'queued' },
+];
+const xfers = [
+  { name: 'Final_Project_Footage.zip', size: '48.2 GB', peer: 'Tanvir Ahmed', dir: 'SEND', route: 'lan', p: .37, sp: 112 },
+  { name: 'Sundarbans_Documentary_4K_BN.mkv', size: '38.4 GB', peer: 'Rafiq Hasan', dir: 'RECV', route: 'internet', p: .08, sp: 41 },
+  { name: 'Thesis_Dataset_v3.tar', size: '7.9 GB', peer: 'Sadia Karim', dir: 'RECV', route: 'lan', p: 1, sp: 0 },
+];
+const threads = {
+  'Nusrat Jahan': [
+    { me: 0, t: 'Did you get the raw files from last night?', at: '01:58' },
+    { me: 1, t: 'Not yet. Send them over the mesh, they are too big for chat.', at: '02:01' },
+    { me: 0, t: 'Sending now', at: '02:04' },
+    { me: 0, t: 'gb://transfer/eyJ2IjoyLCJuIjoiSGF0aXJqaGVlbF9SQVcuemlwIn0', link: 1, at: '02:05' },
+  ],
+};
+const thread = n => threads[n] || (threads[n] = [{ me: 0, t: 'Hey, are you online?', at: '01:30' }]);
+
+/* ---------- state ---------- */
+let view = 'feed', filter = 'all', pillFor = null, pillTimer = 0;
+const open = []; // open chat windows
+
+/* ---------- views ---------- */
+const fileIcon = ext => `<div class="ficon">${esc(ext)}</div>`;
+const handle = n => '@' + n.toLowerCase().replace(/[^a-z]+/g, '_');
+const person = n => people.find(x => x.n === n) || {};
+function postHTML(p) {
+  const tag = p.kind === 'need' ? '<span class="tag need">NEED</span>' : p.kind === 'have' ? '<span class="tag have">HAVE</span>' : '';
+  const file = p.file ? `<div class="payload">
+      <div class="ptop">${fileIcon(p.file.ext)}<div style="min-width:0"><b>${esc(p.file.name)}</b><span>${p.kind === 'have' ? 'OFFERED BY OWNER · DIRECT TO YOUR PC' : 'WANTED · ANYONE CAN ANSWER'}</span></div>
+        <button class="btn ${p.kind === 'have' ? 'hot' : ''}" data-file="${p.id}">${p.kind === 'have' ? 'REQUEST FILE' : 'I HAVE IT'}</button></div>
+      <div class="specs">${p.file.specs.map(([k, v]) => `<div><span class="label">${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
+    </div>` : '';
+  const img = p.img ? `<div class="img2"><canvas data-scene="${p.id}"></canvas><span class="cap">IMG_0412 · 6000×3376 · F/1.8 · ISO 3200</span></div>` : '';
+  const like = p.mine ? `<span class="emo">${p.mine}</span>REACTED` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 10v10H4V10zm0 0 4-7c1.6 0 2.4 1 2 2.6L12.4 9H19a1.8 1.8 0 0 1 1.8 2.1l-1.3 7A2.2 2.2 0 0 1 17.3 20H7"/></svg>LIKE`;
+  return `<article class="card ticks post2 post" data-post="${p.id}">
+    <div class="ph"><button class="av ${person(p.who).on ? 'on' : ''}" data-profile="${esc(p.who)}" aria-label="Open ${esc(p.who)}">${ini(p.who)}</button>
+      <button class="who" data-profile="${esc(p.who)}"><span class="nm">${esc(p.who)} <span class="tg">TG</span></span>
+        <span class="meta" style="display:block">${p.when} · <b>${p.city}</b> · PUBLIC</span></button>${tag}<button class="more" aria-label="More">⋯</button></div>
+    <p class="ptext2">${esc(p.text)}</p>${file}${img}
+    <div class="rxline"><span class="l">${p.rx ? `<span class="em">${p.top.map(e => `<span>${e}</span>`).join('')}</span><span class="tnum">${p.rx.toLocaleString()}</span>` : ''}</span><span>${p.comments} COMMENTS · ${p.shares} SHARES</span></div>
+    <div class="pactions">
+      <button class="pact ${p.mine ? 'on' : ''}" data-like="${p.id}">${like}</button>
+      <button class="pact" data-cfocus="${p.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16v11H9l-5 4z"/></svg>COMMENT</button>
+      <button class="pact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 5l7 7-7 7v-4c-5 0-8 1.5-10 5 0-6 3-10 10-11z"/></svg>SHARE</button>
+    </div>
+    <div class="topc"><button class="av" data-profile="${esc(p.cprev.who)}">${ini(p.cprev.who)}</button><div class="bub"><b>${esc(p.cprev.who)}</b><span class="label">${p.cprev.at || '6M'}</span><p>${esc(p.cprev.text)}</p></div></div>
+    <button class="vall" data-cfocus="${p.id}">VIEW ALL ${p.comments} COMMENTS</button>
+    <div class="creply"><div class="av sm">YOU</div><input id="c${p.id}" placeholder="Write a comment…" aria-label="Write a comment"></div>
+  </article>`;
+}
+const FTABS = [['all', 'FOR YOU'], ['following', 'FOLLOWING'], ['need', 'NEED'], ['have', 'HAVE'], ['trending', 'TRENDING']];
+function feedView() {
+  const list = posts.filter(p => ['all', 'following', 'trending', 'groups'].includes(filter) || p.kind === filter);
+  return `<div class="view feed">
+    <div class="card ticks"><div class="strip">
+      <button data-compose><div class="ring"><div class="av">+</div></div><span>NEW POST</span></button>
+      ${people.map(p => `<button data-profile="${esc(p.n)}"><div class="ring ${p.on ? 'live' : ''}"><div class="av">${ini(p.n)}</div></div><span>${esc(p.n.split(' ')[0].toUpperCase())}</span></button>`).join('')}
+    </div></div>
+    <div class="card ticks composer">
+      <div class="row"><div class="av">YOU</div><input id="compose" placeholder="Share a file, ask for one, or just say something…" aria-label="New post"></div>
+      <div class="chips"><button class="chip" aria-pressed="true"><span class="k"></span>POST</button><button class="chip need"><span class="k"></span>I NEED A FILE</button><button class="chip have"><span class="k"></span>I HAVE A FILE</button><button class="chip"><span class="k"></span>POLL</button></div>
+    </div>
+    <div class="ftabs" role="tablist">${FTABS.map(([k, l]) => `<button class="ftab" role="tab" data-ftab="${k}" aria-selected="${filter === k}">${l}</button>`).join('')}</div>
+    ${list.map(postHTML).join('') || '<div class="card" style="padding:24px;color:var(--ink-dim)">No posts in this channel yet.</div>'}
+  </div>`;
+}
+const PROFILES = {
+  'Rafiq Hasan': { bio: 'Documentary editor. I keep a 40 TB archive of Bangla films and nature footage. Ask, and I send.', city: 'DHAKA · LINK3', division: 'DHAKA', node: 'PUBLIC', joined: 'NOV 2026', tgid: '58•••••21', stats: [['FILES SHARED', '148'], ['NEEDS', '12'], ['GIVEN', '2.4 TB'], ['REACTIONS', '9.8K'], ['FRIENDS', '312'], ['AVG UPLOAD', '84 MB/s']] },
+};
+const HOME = { 'Nusrat Jahan': 'DHAKA', 'Sadia Karim': 'SYLHET', 'Imran Chowdhury': 'CHATTOGRAM', 'Farhan Siddiqui': 'RAJSHAHI', 'Mehjabin Ara': 'KHULNA' };
+function profileOf(n) {
+  return PROFILES[n] || { bio: 'On G&B since this week.', division: HOME[n] || 'DHAKA', city: (HOME[n] || 'DHAKA') + ' DIVISION', node: 'PRIVATE', joined: 'NOV 2026', tgid: '7•••••••4', stats: [['FILES SHARED', '6'], ['NEEDS', '2'], ['GIVEN', '41 GB'], ['REACTIONS', '230'], ['FRIENDS', '48'], ['AVG UPLOAD', '—']] };
+}
+let profileName = 'Rafiq Hasan', pfTab = 'posts';
+function profileView() {
+  const n = profileName, pr = profileOf(n), on = person(n).on;
+  const mine = posts.filter(p => p.who === n);
+  const shown = pfTab === 'files' ? mine.filter(p => p.file) : pfTab === 'need' ? mine.filter(p => p.kind === 'need') : pfTab === 'photos' ? mine.filter(p => p.img) : pfTab === 'about' ? [] : mine;
+  const spark = Array.from({ length: 40 }, (_, i) => 30 + 18 * Math.sin(i / 3.1) + 10 * Math.sin(i * 1.7) + (i > 30 ? 12 : 0));
+  const mx = Math.max(...spark), pts = spark.map((v, i) => `${(i / 39 * 100).toFixed(2)},${(58 - v / mx * 52).toFixed(2)}`).join(' ');
+  return `<div class="view pf">
+    <div class="cover"><canvas data-cover="${esc(n)}" data-division="${pr.division}"></canvas>
+      <div class="hud t"><span>${pr.node} NODE</span><span>AREA SHOWN AT DIVISION LEVEL</span></div>
+      <div class="hud b"><span>TG ID ${pr.tgid}</span><span>JOINED ${pr.joined}</span></div></div>
+    <div class="pfhead">
+      <div class="av xl ticks ${on ? 'on' : ''}">${ini(n)}</div>
+      <div class="pfid"><h1>${esc(n)} <span class="tg">TELEGRAM</span></h1><div class="h">${handle(n)} · ${on ? '<span style="color:var(--ok)">ONLINE</span>' : 'LAST SEEN 2H AGO'}</div><p>${esc(pr.bio)}</p></div>
+      <div class="pfact"><button class="btn hot" data-contact="${esc(n)}">MESSAGE</button><button class="btn">ADD FRIEND</button><button class="btn">FOLLOW</button><button class="btn" aria-label="More">⋯</button></div>
+    </div>
+    <div class="card ticks stats tnum">${pr.stats.map(([k, v]) => `<div><span class="label">${k}</span><b>${v}</b></div>`).join('')}</div>
+    <div class="pfbody">
+      <div class="side">
+        <div class="card ticks"><span class="label">About</span>
+          <div class="kvrow"><span>Telegram</span><span>${handle(n)}</span></div>
+          <div class="kvrow"><span>Area</span><span>${pr.city}</span></div>
+          <div class="kvrow"><span>Node</span><span>${pr.node}</span></div>
+          <div class="kvrow"><span>Joined</span><span>${pr.joined}</span></div></div>
+        <div class="card ticks"><div class="kvrow"><span>Upload · 24h</span><span class="mono tnum">PEAK 112 MB/s</span></div>
+          <svg class="spark" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,60 ${pts} 100,60" fill="rgba(228,236,241,.06)" stroke="none"/><polyline points="${pts}" fill="none" stroke="#e4ecf1" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>
+          <div class="kvrow"><span>Routes</span><span class="mono">LAN 41 · BDIX 37 · RELAY 22 %</span></div></div>
+        <div class="card ticks"><div class="kvrow"><span>Friends</span><span class="mono">312</span></div>
+          <div class="fgrid">${people.filter(p => p.n !== n).slice(0, 6).map(p => `<button data-profile="${esc(p.n)}"><div class="av">${ini(p.n)}</div><span>${esc(p.n)}</span></button>`).join('')}</div></div>
+      </div>
+      <div class="pfposts">
+        <div class="pftabs">${[['posts', 'POSTS'], ['files', 'FILES'], ['need', 'NEED'], ['photos', 'PHOTOS'], ['about', 'ABOUT']].map(([k, l]) => `<button class="ftab" data-pftab="${k}" aria-selected="${pfTab === k}">${l}</button>`).join('')}</div>
+        ${shown.map(postHTML).join('') || `<div class="card ticks" style="padding:28px;color:var(--ink-dim)">${pfTab === 'about' ? esc(pr.bio) : 'Nothing here yet.'}</div>`}
+      </div>
+    </div>
+  </div>`;
+}
+const bar = (p, done) => `<div class="bar ${done ? 'done' : ''}">${Array.from({ length: 40 }, (_, i) => `<i class="${i < Math.round(p * 40) ? 'f' : ''}"></i>`).join('')}</div>`;
+function homeView() {
+  return `<div class="view wide">
+    <div class="vhead"><div><h1>Downloader</h1><p>Paste a link from any site. Video, audio or plain files.</p></div><span class="sample">SAMPLE QUEUE</span></div>
+    <div class="card ticks linkbar"><input id="link" placeholder="https://" aria-label="Link to download"><button class="btn hot" id="dl">DOWNLOAD</button><button class="btn">BATCH</button></div>
+    <div class="split">
+      <div class="card" id="tasks">${tasks.map((t, i) => `<div class="task" data-task="${i}">${fileIcon(t.ext)}
+        <div class="t"><b>${esc(t.name)}</b>${bar(t.p, t.st === 'done')}<div class="meta tnum"><span>${esc(t.src)}</span><span>${(t.size * t.p).toFixed(2)} / ${t.size.toFixed(2)} GB</span><span>${t.st === 'run' ? t.sp.toFixed(1) + ' MB/s' : t.st.toUpperCase()}</span></div></div>
+        <div class="ctl"><button class="btn">${t.st === 'done' ? 'OPEN' : t.st === 'run' ? 'PAUSE' : 'START'}</button></div></div>`).join('')}</div>
+      <div class="card ticks" style="display:flex;flex-direction:column">
+        <div class="pane-h"><span class="label">Throughput</span><span class="label tnum" id="tp">0.0 MB/s</span></div>
+        <div class="graph" id="graph">${'<i></i>'.repeat(32)}</div>
+        <div class="kv tnum"><div><span class="label">Active</span><b>2</b></div><div><span class="label">Today</span><b>7 / ∞</b></div><div><span class="label">Saved</span><b>14.6 GB</b></div></div>
+        <div class="pane-h" style="border-top:1px solid var(--line)"><span class="label">Engine log</span><span class="label" style="color:var(--signal)">● LIVE</span></div>
+        <div class="term" id="term"></div>
+      </div>
+    </div>
+  </div>`;
+}
+function chatsView(sel = 'Nusrat Jahan') {
+  return `<div class="view wide"><div class="card ticks chatgrid">
+    <div class="clist">${people.map(p => `<button class="citem" data-chat="${esc(p.n)}" aria-current="${p.n === sel}"><div class="av sm ${p.on ? 'on' : ''}">${ini(p.n)}</div><div class="c"><b>${esc(p.n)}</b><span>${esc(p.last)}</span></div><time>${p.t}</time></button>`).join('')}</div>
+    <div class="conv"><div class="pane-h"><b>${esc(sel)}</b><span class="label" style="color:var(--ok)">ONLINE · E2E</span></div>
+      <div class="msgs" id="bigmsgs">${msgsHTML(sel)}</div>
+      <form class="compose" data-send="${esc(sel)}"><input id="bigin" placeholder="Message" aria-label="Message" autocomplete="off"><button class="btn hot">SEND</button></form></div>
+  </div></div>`;
+}
+const msgsHTML = n => thread(n).map(m => `<div class="msg ${m.me ? 'me' : ''}">${m.link ? `<span class="lnk">${esc(m.t)}</span><br><button class="btn hot" style="margin-top:8px;height:28px">RECEIVE 3.2 GB</button>` : esc(m.t)}<small>${m.at}</small></div>`).join('');
+function transfersView() {
+  return `<div class="view wide">
+    <div class="vhead"><div><h1>Transfers</h1><p>Direct PC-to-PC. No size limit. Same Wi-Fi uses the fast LAN path.</p></div><span class="label" style="color:var(--ok)">SAME WI-FI: READY 192.168.0.104</span></div>
+    <div class="card ticks">${xfers.map((x, i) => `<div class="xfer" data-x="${i}"><div class="xrow"><b>${esc(x.name)}</b><span class="route ${x.route}">${x.route.toUpperCase()}</span></div>
+      ${bar(x.p, x.p >= 1)}<div class="xrow label tnum"><span>${x.dir === 'SEND' ? '→' : '←'} ${esc(x.peer)} · ${x.size}</span><span>${x.p >= 1 ? 'COMPLETE · HASH OK' : Math.round(x.p * 100) + '% · ' + x.sp + ' MB/s'}</span></div></div>`).join('')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn hot">SEND A FILE</button><button class="btn">PASTE A LINK</button></div>
+  </div>`;
+}
+
+function render() {
+  document.querySelectorAll('.navbtn[data-view]').forEach(b => b.setAttribute('aria-current', b.dataset.view === view ? 'page' : 'false'));
+  $('#tabs').style.visibility = view === 'feed' ? 'visible' : 'hidden';
+  if (view === 'profile') $('.navbtn[data-view="feed"]').setAttribute('aria-current', 'page');
+  const stage = $('#stage');
+  stage.innerHTML = view === 'home' ? homeView() : view === 'chats' ? chatsView() : view === 'transfers' ? transfersView() : view === 'profile' ? profileView() : feedView();
+  if (view === 'feed' || view === 'profile') paintScenes();
+  if (view === 'profile') paintCover();
+  if (view === 'home') { termInit(); }
+  const bm = $('#bigmsgs'); if (bm) bm.scrollTop = bm.scrollHeight;
+}
+function go(v) { view = v; try { history.replaceState(null, '', '#' + v); } catch (e) {} render(); $('#stage').scrollTop = 0; }
+
+/* ---------- reactions (optimistic, last pick wins) ---------- */
+function react(id, emoji) {
+  const p = posts.find(x => x.id === id); if (!p) return;
+  const old = p.mine; if (old === emoji) emoji = null;
+  if (!old && emoji) p.rx++; else if (old && !emoji) p.rx = Math.max(0, p.rx - 1);
+  p.mine = emoji;
+  if (emoji) p.top = [emoji, ...p.top.filter(e => e !== emoji)].slice(0, 3);
+  rerender(id);
+}
+function rerender(id) {
+  const p = posts.find(x => x.id === id);
+  const el = document.querySelector(`[data-post="${id}"]`);
+  if (el) { const tmp = document.createElement('div'); tmp.innerHTML = postHTML(p); el.replaceWith(tmp.firstElementChild); paintScenes(); }
+}
+function showPill(btn) {
+  hidePill();
+  const id = +btn.dataset.like; pillFor = id;
+  const pill = document.createElement('div'); pill.className = 'pill'; pill.id = 'pill';
+  pill.innerHTML = REACTIONS.map(e => `<button data-rx="${e}" aria-label="React ${e}">${e}</button>`).join('');
+  btn.closest('.pactions').appendChild(pill);
+}
+function hidePill() { $('#pill')?.remove(); pillFor = null; }
+
+/* ---------- chat dock ---------- */
+function renderDock() {
+  $('#dock').innerHTML = open.map(n => `<section class="cw" data-cw="${esc(n)}">
+    <div class="h"><div class="av sm on">${ini(n)}</div><b>${esc(n)}<span>ACTIVE NOW</span></b>
+      <button aria-label="Call"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button>
+      <button aria-label="Close chat" data-close="${esc(n)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="msgs">${msgsHTML(n)}</div>
+    <form class="compose" data-send="${esc(n)}"><input placeholder="Aa" aria-label="Message ${esc(n)}" autocomplete="off"><button class="btn hot">SEND</button></form>
+  </section>`).join('');
+  document.querySelectorAll('.cw .msgs').forEach(m => m.scrollTop = m.scrollHeight);
+}
+function openChat(n) {
+  const i = open.indexOf(n); if (i >= 0) open.splice(i, 1);
+  open.push(n); while (open.length > 2) open.shift();
+  renderDock(); $(`[data-cw="${CSS.escape(n)}"] input`)?.focus();
+}
+function send(n, text) {
+  const now = new Date(); const at = now.toTimeString().slice(0, 5);
+  thread(n).push({ me: 1, t: text, at });
+  refreshThread(n);
+  setTimeout(() => { thread(n).push({ me: 0, t: 'Got it 👍', at }); refreshThread(n); }, 1300);
+}
+function refreshThread(n) {
+  const cw = $(`[data-cw="${CSS.escape(n)}"] .msgs`); if (cw) { cw.innerHTML = msgsHTML(n); cw.scrollTop = cw.scrollHeight; }
+  const big = $('#bigmsgs'); const f = $('#stage form[data-send]');
+  if (big && f && f.dataset.send === n) { big.innerHTML = msgsHTML(n); big.scrollTop = big.scrollHeight; }
+}
+
+/* ---------- popovers ---------- */
+function togglePop(kind, btn) {
+  const pop = $('#pop');
+  const same = !pop.hidden && pop.dataset.kind === kind;
+  $('#btnComms').setAttribute('aria-expanded', 'false'); $('#btnNotif').setAttribute('aria-expanded', 'false');
+  if (same) { pop.hidden = true; return; }
+  pop.dataset.kind = kind; btn.setAttribute('aria-expanded', 'true');
+  pop.innerHTML = kind === 'comms'
+    ? `<div class="pane-h"><span class="label">Messages</span><span class="label">3 UNREAD</span></div>` + people.slice(0, 5).map(p => `<button class="citem" data-chat-dock="${esc(p.n)}"><div class="av sm ${p.on ? 'on' : ''}">${ini(p.n)}</div><div class="c"><b>${esc(p.n)}</b><span>${esc(p.last)}</span></div><time>${p.t}</time></button>`).join('')
+    : `<div class="pane-h"><span class="label">Notifications</span><span class="label">5 NEW</span></div>` + [
+      ['Rafiq Hasan', 'approved your file request. Sundarbans_4K is on its way.', '2M'],
+      ['Sadia Karim', 'reacted ❤️ to your post.', '14M'],
+      ['Imran Chowdhury', 'needs a file you have: CSE3102_Lab_Manual.pdf', '41M'],
+      ['G&B', 'Update 0.3.0 downloaded. Restart to install.', '1H'],
+      ['Mehjabin Ara', 'commented: "uploading it now"', '2H'],
+    ].map(([w, t, a]) => `<button class="citem"><div class="av sm">${ini(w)}</div><div class="c"><b>${esc(w)}</b><span style="white-space:normal">${esc(t)}</span></div><time>${a}</time></button>`).join('');
+  pop.hidden = false;
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('button, [data-chat]');
+  if (!t) { if (!e.target.closest('#pop')) $('#pop').hidden = true; return; }
+  if (t.dataset.view) return go(t.dataset.view);
+  if (t.dataset.profile) { profileName = t.dataset.profile; pfTab = 'posts'; return go('profile'); }
+  if (t.dataset.ftab) { filter = t.dataset.ftab; return render(); }
+  if (t.dataset.pftab) { pfTab = t.dataset.pftab; return render(); }
+  if (t.dataset.compose !== undefined) { go('feed'); return $('#compose')?.focus(); }
+  if (t.dataset.filter) { filter = t.dataset.filter; document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b === t)); return render(); }
+  if (t.dataset.rx) { const id = pillFor; hidePill(); return react(id, t.dataset.rx); }
+  if (t.dataset.like) { const p = posts.find(x => x.id === +t.dataset.like); hidePill(); return react(p.id, p.mine ? null : '👍'); }
+  if (t.dataset.cfocus) return $('#c' + t.dataset.cfocus)?.focus();
+  if (t.dataset.mode) { document.body.className = t.dataset.mode === 'normal' ? '' : 'm-' + t.dataset.mode; document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b === t)); return; }
+  if (t.id === 'btnComms') return togglePop('comms', t);
+  if (t.id === 'btnNotif') return togglePop('notif', t);
+  if (t.dataset.chatDock) { $('#pop').hidden = true; return openChat(t.dataset.chatDock); }
+  if (t.dataset.contact) return openChat(t.dataset.contact);
+  if (t.dataset.close) { open.splice(open.indexOf(t.dataset.close), 1); return renderDock(); }
+  if (t.dataset.chat) { $('#stage').innerHTML = chatsView(t.dataset.chat); const bm = $('#bigmsgs'); bm.scrollTop = bm.scrollHeight; return; }
+  if (t.dataset.req) { $('#req').innerHTML = `<div class="c" style="padding:4px 2px"><span>${t.dataset.req === 'ok' ? 'TANVIR AHMED ADDED TO FRIENDS' : 'REQUEST REMOVED'}</span></div>`; return; }
+  if (t.dataset.file) { t.textContent = 'REQUESTED'; t.disabled = true; return; }
+  if (t.id === 'dl') { const v = $('#link').value.trim(); if (!v) { $('#link').focus(); return; }
+    tasks.unshift({ name: v.replace(/^https?:\/\//, '').slice(0, 48), src: (v.match(/^https?:\/\/([^/]+)/) || [, 'link'])[1], ext: 'MP4', size: 1.2, p: 0, sp: 6, st: 'run' }); render(); log(`[analyze] ${v}`, 'hi'); }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, inp = f.querySelector('input'), v = inp.value.trim();
+  if (f.dataset.send && v) { send(f.dataset.send, v); inp.value = ''; }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { hidePill(); $('#pop').hidden = true; }
+  if (e.key === 'Enter' && e.target.id?.startsWith('c') && e.target.closest('.creply') && e.target.value.trim()) {
+    const id = +e.target.id.slice(1), p = posts.find(x => x.id === id); p.cprev = { who: 'You', at: 'NOW', text: e.target.value.trim() }; p.comments++;
+    rerender(id);
+  }
+});
+// hover pill like Facebook: appears after a short hold over Like
+document.addEventListener('pointerover', e => {
+  const b = e.target.closest('[data-like]');
+  if (b && pillFor !== +b.dataset.like) { clearTimeout(pillTimer); pillTimer = setTimeout(() => showPill(b), 420); }
+});
+document.addEventListener('pointerout', e => {
+  const b = e.target.closest('[data-like]'); if (b && !b.contains(e.relatedTarget)) clearTimeout(pillTimer);
+  const post = e.target.closest('.post'); if (post && pillFor && !post.contains(e.relatedTarget)) hidePill();
+});
+
+/* contacts */
+$('#contacts').innerHTML = people.map(p => `<button class="contact" data-contact="${esc(p.n)}"><div class="av sm ${p.on ? 'on' : ''}">${ini(p.n)}</div><b>${esc(p.n)}</b><span>${p.on ? 'ONLINE' : '2H'}</span></button>`).join('');
+
+/* ---------- feed photo: procedural night skyline as point cloud ---------- */
+function paintScenes() {
+  document.querySelectorAll('canvas[data-scene]').forEach(c => {
+    const r = c.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+    c.width = r.width * d; c.height = r.height * d; const g = c.getContext('2d'); g.scale(d, d);
+    const w = r.width, h = r.height; let s = 7;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(230,240,245,${rnd() * .5})`; g.fillRect(rnd() * w, rnd() * h * .45, 1, 1); }
+    let x = 0;
+    while (x < w) {
+      const bw = 14 + rnd() * 38, bh = h * (.18 + rnd() * .55), top = h * .78 - bh;
+      g.strokeStyle = 'rgba(220,235,245,.22)'; g.strokeRect(x + .5, top + .5, bw - 3, bh);
+      for (let yy = top + 4; yy < h * .78; yy += 4) for (let xx = x + 3; xx < x + bw - 5; xx += 4) if (rnd() > .62) { g.fillStyle = `rgba(235,242,246,${.15 + rnd() * .7})`; g.fillRect(xx, yy, 1.4, 1.4); }
+      x += bw;
+    }
+    g.fillStyle = 'rgba(255,51,68,.9)'; g.fillRect(w * .62, h * .3, 2, 2);
+    for (let yy = h * .78; yy < h; yy += 2) { g.fillStyle = `rgba(220,235,245,${(.12 * (1 - (yy - h * .78) / (h * .22)))})`; for (let k = 0; k < 40; k++) g.fillRect(rnd() * w, yy, rnd() * 18, 1); }
+    for (let i = 0; i < 14; i++) { const vx = w / 2 + (i - 7) * w / 10; g.strokeStyle = 'rgba(220,235,245,.07)'; g.beginPath(); g.moveTo(w / 2, h * .78); g.lineTo(vx * 1.6 - w * .3, h); g.stroke(); }
+  });
+}
+
+/* ---------- profile cover: where this person is, at division level ---------- */
+// Simplified outline of Bangladesh (lon, lat), hand-traced, about 10 km accuracy.
+const BD = [[88.40,26.60],[88.75,26.30],[89.10,26.25],[89.75,26.05],[89.85,25.30],[90.40,25.18],[91.20,25.20],[92.00,25.15],[92.45,24.90],[92.25,24.25],[91.90,24.15],[91.70,24.00],[91.40,24.10],[91.20,23.65],[91.40,23.10],[91.75,23.05],[92.25,23.70],[92.60,22.40],[92.40,21.40],[92.30,20.75],[92.05,21.20],[91.85,22.30],[91.50,22.60],[91.05,22.75],[90.60,22.20],[90.20,21.85],[89.60,21.75],[89.05,21.65],[88.95,22.50],[88.95,23.20],[88.60,23.60],[88.75,24.25],[88.10,24.45],[88.30,24.90],[88.15,25.80],[88.25,26.30]];
+const DIVISIONS = {
+  DHAKA: [90.41, 23.81], CHATTOGRAM: [91.83, 22.36], RAJSHAHI: [88.60, 24.37], KHULNA: [89.55, 22.85],
+  BARISHAL: [90.35, 22.70], SYLHET: [91.87, 24.90], RANGPUR: [89.25, 25.75], MYMENSINGH: [90.40, 24.75],
+};
+function inPoly(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function paintCover() {
+  const c = document.querySelector('canvas[data-cover]'); if (!c) return;
+  const r = c.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+  if (!r.width) return;
+  c.width = r.width * d; c.height = r.height * d; const g = c.getContext('2d'); g.scale(d, d);
+  const w = r.width, h = r.height, div = c.dataset.division || 'DHAKA', home = DIVISIONS[div] || DIVISIONS.DHAKA;
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+
+  // Map box on the right: Bangladesh as a dot matrix, the person's division lit.
+  const lon0 = 87.9, lon1 = 92.8, lat0 = 20.5, lat1 = 26.8;
+  const mh = h - 40, mw = mh * (lon1 - lon0) / (lat1 - lat0) * 0.92;
+  const mx = Math.max(w * .42, w - mw - 40), my = 20;
+  const X = lon => mx + (lon - lon0) / (lon1 - lon0) * mw, Y = lat => my + (lat1 - lat) / (lat1 - lat0) * mh;
+  const step = Math.max(4, Math.round(mh / 46));
+  g.strokeStyle = 'rgba(228,236,241,.06)';
+  for (let lat = 21; lat <= 26; lat++) { g.beginPath(); g.moveTo(mx - 20, Y(lat) + .5); g.lineTo(w, Y(lat) + .5); g.stroke();
+    g.fillStyle = 'rgba(228,236,241,.28)'; g.font = '9px "IBM Plex Mono", monospace'; g.fillText(lat + '°N', mx - 20, Y(lat) - 3); }
+  for (let lon = 88; lon <= 92; lon++) { g.beginPath(); g.moveTo(X(lon) + .5, 0); g.lineTo(X(lon) + .5, h); g.stroke(); }
+  const hx = X(home[0]), hy = Y(home[1]), lit = mh * .16;
+  for (let py = my; py < my + mh; py += step) for (let px = mx; px < mx + mw; px += step) {
+    const lon = lon0 + (px - mx) / mw * (lon1 - lon0), lat = lat1 - (py - my) / mh * (lat1 - lat0);
+    if (!inPoly(lon, lat, BD)) continue;
+    const dist = Math.hypot(px - hx, py - hy);
+    const a = dist < lit ? .95 - dist / lit * .45 : .22;
+    g.fillStyle = dist < lit ? `rgba(255,51,68,${a})` : `rgba(228,236,241,${a})`;
+    g.fillRect(px, py, 1.8, 1.8);
+  }
+  // other division hubs as small squares, ours as a bracket
+  for (const [name, [lo, la]] of Object.entries(DIVISIONS)) {
+    if (name === div) continue;
+    g.strokeStyle = 'rgba(228,236,241,.35)'; g.strokeRect(X(lo) - 2, Y(la) - 2, 4, 4);
+  }
+  g.strokeStyle = '#ff3344'; g.lineWidth = 1;
+  const b = 14; g.beginPath();
+  g.moveTo(hx - b, hy - b + 5); g.lineTo(hx - b, hy - b); g.lineTo(hx - b + 5, hy - b);
+  g.moveTo(hx + b - 5, hy - b); g.lineTo(hx + b, hy - b); g.lineTo(hx + b, hy - b + 5);
+  g.moveTo(hx - b, hy + b - 5); g.lineTo(hx - b, hy + b); g.lineTo(hx - b + 5, hy + b);
+  g.moveTo(hx + b - 5, hy + b); g.lineTo(hx + b, hy + b); g.lineTo(hx + b, hy + b - 5); g.stroke();
+  // leader line + label to the left of the marker
+  const lx = Math.max(16, hx - 150);
+  g.strokeStyle = 'rgba(255,51,68,.6)'; g.beginPath(); g.moveTo(hx - b, hy); g.lineTo(lx + 118, hy); g.stroke();
+  g.fillStyle = '#e4ecf1'; g.font = '600 12px "Chakra Petch", sans-serif'; g.fillText(div + ' DIVISION', lx, hy - 6);
+  g.fillStyle = 'rgba(228,236,241,.55)'; g.font = '10px "IBM Plex Mono", monospace';
+  g.fillText(`~${home[1].toFixed(1)}°N ${home[0].toFixed(1)}°E`, lx, hy + 12);
+
+  // Small globe on the left: Earth turned to face Bangladesh, a dot on it.
+  const R = Math.min(h * .36, w * .14), cx = R + 28, cy = h / 2 + 6;
+  const rot = -home[0] * rad;
+  g.strokeStyle = 'rgba(228,236,241,.18)'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+  for (const v of cloud) { const [x, y, z] = proj(v, rot); if (z < 0) continue; g.fillStyle = `rgba(228,236,241,${.08 + z * .4})`; g.fillRect(cx + x * R, cy - y * R, 1.1, 1.1); }
+  for (let lat = -60; lat <= 60; lat += 30) { g.beginPath(); let f = true; for (let lo = -180; lo <= 180; lo += 8) { const [x, y, z] = proj(vec(lat, lo), rot); if (z < 0) { f = true; continue; } f ? g.moveTo(cx + x * R, cy - y * R) : g.lineTo(cx + x * R, cy - y * R); f = false; } g.strokeStyle = 'rgba(228,236,241,.08)'; g.stroke(); }
+  const [bx, by] = proj(vec(home[1], home[0]), rot);
+  g.fillStyle = '#ff3344'; g.fillRect(cx + bx * R - 2.5, cy - by * R - 2.5, 5, 5);
+  // zoom lines from the globe dot to the map box
+  g.strokeStyle = 'rgba(255,51,68,.22)';
+  g.beginPath(); g.moveTo(cx + bx * R, cy - by * R); g.lineTo(mx - 6, my); g.moveTo(cx + bx * R, cy - by * R); g.lineTo(mx - 6, my + mh); g.stroke();
+  g.fillStyle = 'rgba(228,236,241,.45)'; g.font = '9px "IBM Plex Mono", monospace'; g.fillText('BANGLADESH · ASIA', cx - R, cy + R + 16);
+
+  // pulse marker (CSS animation, so the canvas paints once)
+  let pulse = c.parentElement.querySelector('.pulse');
+  if (!pulse) { pulse = document.createElement('i'); pulse.className = 'pulse'; c.parentElement.appendChild(pulse); }
+  pulse.style.left = hx + 'px'; pulse.style.top = hy + 'px';
+}
+
+/* ---------- globe ---------- */
+const nodes = [
+  { n: 'DHAKA', lat: 23.81, lon: 90.41, home: 1 }, { n: 'CTG', lat: 22.36, lon: 91.78 }, { n: 'SIN', lat: 1.35, lon: 103.82 },
+  { n: 'CCU', lat: 22.57, lon: 88.36 }, { n: 'DXB', lat: 25.2, lon: 55.27 }, { n: 'LON', lat: 51.5, lon: -.12 }, { n: 'YYZ', lat: 43.65, lon: -79.38 }, { n: 'KUL', lat: 3.14, lon: 101.69 },
+];
+const cloud = []; { const N = 900, ga = Math.PI * (3 - Math.sqrt(5)); for (let i = 0; i < N; i++) { const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = ga * i; cloud.push([Math.cos(th) * r, y, Math.sin(th) * r]); } }
+const rad = Math.PI / 180, tilt = 18 * rad;
+const vec = (lat, lon) => [Math.cos(lat * rad) * Math.sin(lon * rad), Math.sin(lat * rad), Math.cos(lat * rad) * Math.cos(lon * rad)];
+function proj(v, rot) {
+  const [x0, y0, z0] = v, cr = Math.cos(rot), sr = Math.sin(rot);
+  const x = x0 * cr + z0 * sr, z1 = -x0 * sr + z0 * cr;
+  const y = y0 * Math.cos(tilt) - z1 * Math.sin(tilt), z = y0 * Math.sin(tilt) + z1 * Math.cos(tilt);
+  return [x, y, z];
+}
+const gc = $('#globe'), gx = gc.getContext('2d'); let GW = 0, GH = 0;
+function sizeGlobe() { const r = gc.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); GW = r.width; GH = r.height; gc.width = GW * d; gc.height = GH * d; gx.setTransform(d, 0, 0, d, 0, 0); }
+new ResizeObserver(sizeGlobe).observe(gc);
+let rot = -90.41 * rad, last = 0;
+function drawGlobe(ts) {
+  const dt = Math.min(64, ts - last || 16); last = ts;
+  if (!reduce) rot -= dt * 0.00012;
+  const R = Math.min(GW, GH) * .38, cx = GW / 2, cy = GH / 2 + 4;
+  gx.clearRect(0, 0, GW, GH);
+  gx.strokeStyle = 'rgba(220,235,245,.16)'; gx.beginPath(); gx.arc(cx, cy, R, 0, Math.PI * 2); gx.stroke();
+  gx.strokeStyle = 'rgba(220,235,245,.06)'; gx.beginPath(); gx.arc(cx, cy, R * 1.12, 0, Math.PI * 2); gx.stroke();
+  // graticule
+  gx.lineWidth = 1;
+  for (let lat = -60; lat <= 60; lat += 30) { let first = true; gx.beginPath(); for (let lon = -180; lon <= 180; lon += 6) { const [x, y, z] = proj(vec(lat, lon), rot); if (z < 0) { first = true; continue; } const px = cx + x * R, py = cy - y * R; first ? gx.moveTo(px, py) : gx.lineTo(px, py); first = false; } gx.strokeStyle = 'rgba(220,235,245,.09)'; gx.stroke(); }
+  for (let lon = -180; lon < 180; lon += 30) { let first = true; gx.beginPath(); for (let lat = -90; lat <= 90; lat += 6) { const [x, y, z] = proj(vec(lat, lon), rot); if (z < 0) { first = true; continue; } const px = cx + x * R, py = cy - y * R; first ? gx.moveTo(px, py) : gx.lineTo(px, py); first = false; } gx.strokeStyle = 'rgba(220,235,245,.07)'; gx.stroke(); }
+  // point cloud
+  for (const v of cloud) { const [x, y, z] = proj(v, rot); const a = z > 0 ? .1 + z * .45 : .04; gx.fillStyle = `rgba(228,236,241,${a})`; gx.fillRect(cx + x * R, cy - y * R, z > 0 ? 1.3 : 1, z > 0 ? 1.3 : 1); }
+  // arcs + packets
+  const home = vec(nodes[0].lat, nodes[0].lon);
+  nodes.slice(1).forEach((nd, i) => {
+    const b = vec(nd.lat, nd.lon); const dot = home[0] * b[0] + home[1] * b[1] + home[2] * b[2]; const om = Math.acos(Math.min(1, dot));
+    const pts = []; for (let k = 0; k <= 40; k++) { const t = k / 40, s0 = Math.sin((1 - t) * om) / Math.sin(om), s1 = Math.sin(t * om) / Math.sin(om), lift = 1 + .22 * Math.sin(Math.PI * t) * om / 2;
+      pts.push(proj([(home[0] * s0 + b[0] * s1) * lift, (home[1] * s0 + b[1] * s1) * lift, (home[2] * s0 + b[2] * s1) * lift], rot)); }
+    gx.beginPath(); let started = false;
+    for (const [x, y, z] of pts) { if (z < -.15) { started = false; continue; } const px = cx + x * R, py = cy - y * R; started ? gx.lineTo(px, py) : gx.moveTo(px, py); started = true; }
+    gx.strokeStyle = i === 1 ? 'rgba(255,51,68,.75)' : 'rgba(228,236,241,.35)'; gx.stroke();
+    const tt = ((ts / 2600) + i * .17) % 1, q = pts[Math.floor(tt * 40)];
+    if (q[2] > -.15) { gx.fillStyle = i === 1 ? '#ff3344' : '#e4ecf1'; gx.fillRect(cx + q[0] * R - 1.5, cy - q[1] * R - 1.5, 3, 3); }
+  });
+  // nodes
+  nodes.forEach(nd => { const [x, y, z] = proj(vec(nd.lat, nd.lon), rot); if (z < 0) return; const px = cx + x * R, py = cy - y * R;
+    gx.strokeStyle = nd.home ? '#ff3344' : 'rgba(228,236,241,.9)'; gx.strokeRect(px - 3.5, py - 3.5, 7, 7);
+    if (nd.home) { const pr = 6 + ((ts / 60) % 18); gx.strokeStyle = `rgba(255,51,68,${1 - (pr - 6) / 18})`; gx.beginPath(); gx.arc(px, py, pr, 0, Math.PI * 2); gx.stroke(); }
+    gx.fillStyle = 'rgba(228,236,241,.75)'; gx.font = '9.5px "IBM Plex Mono", monospace'; gx.fillText(nd.n, px + 7, py - 5); });
+  const lon = ((-rot / rad) % 360 + 540) % 360 - 180;
+  $('#rot').textContent = 'LON ' + (lon >= 0 ? '+' : '') + lon.toFixed(2).padStart(6, '0');
+}
+
+/* ---------- engine log + live numbers ---------- */
+const logLines = [
+  ['[youtube] Extracting URL: https://www.youtube.com/watch?v=Qd8x…', ''],
+  ['[youtube] Qd8x: Downloading player 9c4f… (js-runtime deno)', ''],
+  ['[info] format 401+251 · 3840x2160 · vp9/opus', 'hi'],
+  ['[p2pd] route=lan peer=192.168.0.112 chunk 41/86 sha256 ok', 'ok'],
+  ['[uplink] disco ping gb-pc2 direct 38ms via 103.84.x.x:41642', 'ok'],
+  ['[http] ubuntu-26.04 Range 1.41GiB- reconnect 1/12', 'wa'],
+  ['[ffmpeg] Merging formats into "Sundarbans_Documentary_4K_BN.mkv"', ''],
+  ['[feed] notify: Rafiq Hasan approved request #8812', 'hi'],
+];
+let li = 0;
+function log(text, cls = '') { const t = $('#term'); if (!t) return; const d = document.createElement('div'); d.className = cls; d.textContent = `${new Date().toISOString().slice(11, 19)} ${text}`; t.appendChild(d); while (t.children.length > 14) t.firstChild.remove(); }
+function termInit() { for (let i = 0; i < 10; i++) { const [a, b] = logLines[(li++) % logLines.length]; log(a, b); } }
+const graphHist = Array.from({ length: 32 }, () => 10 + Math.random() * 10);
+function tick() {
+  if (document.hidden) return;
+  $('#clock').textContent = new Date().toISOString().slice(11, 19);
+  $('#sig').textContent = String(-68 - Math.round(Math.random() * 7));
+  let total = 0;
+  tasks.forEach(t => { if (t.st !== 'run') return; t.sp = Math.max(2, t.sp + (Math.random() - .5) * 2.4); total += t.sp; t.p = Math.min(1, t.p + t.sp / 1024 / t.size / 2); if (t.p >= 1) { t.st = 'done'; t.sp = 0; } });
+  xfers.forEach(x => { if (x.p < 1) { x.sp = Math.max(5, x.sp + (Math.random() - .5) * 10); x.p = Math.min(1, x.p + x.sp / 48000); } });
+  $('#thru').textContent = '↓ ' + total.toFixed(1) + ' MB/s';
+  if (view === 'home') {
+    graphHist.push(total); graphHist.shift(); const mx = Math.max(...graphHist, 1);
+    document.querySelectorAll('#graph i').forEach((b, i) => b.style.height = (graphHist[i] / mx * 100) + '%');
+    $('#tp').textContent = total.toFixed(1) + ' MB/s';
+    document.querySelectorAll('[data-task]').forEach(el => { const t = tasks[+el.dataset.task]; if (!t) return;
+      el.querySelector('.bar').outerHTML = bar(t.p, t.st === 'done');
+      el.querySelector('.meta').innerHTML = `<span>${esc(t.src)}</span><span>${(t.size * t.p).toFixed(2)} / ${t.size.toFixed(2)} GB</span><span>${t.st === 'run' ? t.sp.toFixed(1) + ' MB/s' : t.st.toUpperCase()}</span>`; });
+    if (Math.random() < .5) { const [a, b] = logLines[(li++) % logLines.length]; log(a, b); }
+  }
+  if (view === 'transfers') document.querySelectorAll('[data-x]').forEach(el => { const x = xfers[+el.dataset.x]; el.querySelector('.bar').outerHTML = bar(x.p, x.p >= 1);
+    el.querySelectorAll('.xrow')[1].lastElementChild.textContent = x.p >= 1 ? 'COMPLETE · HASH OK' : Math.round(x.p * 100) + '% · ' + Math.round(x.sp) + ' MB/s'; });
+}
+setInterval(tick, 700);
+
+function loop(ts) { if (!document.hidden && GW) drawGlobe(ts); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+const start = (location.hash || '').slice(1);
+view = ['home', 'feed', 'chats', 'transfers', 'profile'].includes(start) ? start : 'feed';
+render(); tick();
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h !== view && ['home', 'feed', 'chats', 'transfers', 'profile'].includes(h)) { view = h; render(); } });
+addEventListener('resize', () => { if (view === 'feed' || view === 'profile') { paintScenes(); paintCover(); } });
+
+})();
+</script>

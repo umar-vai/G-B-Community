@@ -1,0 +1,149 @@
+/* GB Downloader - "GnB Uplink" look (dark instrument panel, signal red). */
+:root {
+  --bg: #0a0d0f;
+  --bg-2: #040506;
+  --fg: #e4ecf1;
+  --sub: #8e9ba3;
+  --accent: #ff3344;
+  --accent-hover: #ff5563;
+  --accent-soft: rgba(255, 51, 68, .12);
+  --hover: rgba(228, 236, 241, .05);
+  --line: rgba(214, 228, 236, .14);
+  --ok: #8ff0bf;
+  --bad: #ff3344;
+  --mono: "Cascadia Mono", Consolas, "IBM Plex Mono", monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.4 "Segoe UI", "Open Sans", Roboto, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px);
+}
+.logo {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  flex: none;
+}
+.logo svg { width: 20px; height: 20px; }
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  background: var(--accent);
+  color: #fff;
+  font: 600 12px var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+.btn:hover { background: var(--accent-hover); }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn.flat {
+  background: transparent;
+  color: var(--accent);
+  height: 36px;
+  font-weight: 600;
+}
+.btn.flat:hover { background: var(--accent-soft); }
+.section-title {
+  color: var(--sub);
+  font: 500 11px var(--mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  padding: 14px 16px 6px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background .1s;
+}
+.row:hover { background: var(--hover); }
+.row[disabled] { opacity: .55; cursor: default; }
+.row[disabled]:hover { background: none; }
+.row .label { white-space: nowrap; }
+.row .detail {
+  color: var(--sub);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row.best .label { font-weight: 600; }
+.divider { height: 1px; margin: 6px 0; background: var(--line); }
+.hint { color: var(--sub); font-size: 13px; }
+.dot {
+  width: 8px;
+  height: 8px;
+  background: var(--sub);
+  display: inline-block;
+  flex: none;
+}
+.dot.ok { background: var(--ok); }
+.dot.bad { background: var(--bad); }
+/* Telegram-style switch. */
+.switch { position: relative; width: 34px; height: 14px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+  background: var(--sub);
+  opacity: .5;
+  transition: background .15s, opacity .15s;
+  cursor: pointer;
+}
+.switch span::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: -3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 0;
+  background: var(--bg);
+  border: 2px solid var(--sub);
+  box-sizing: border-box;
+  transition: transform .15s, border-color .15s;
+}
+.switch input:checked + span { background: var(--accent); opacity: 1; }
+.switch input:checked + span::before { transform: translateX(18px); border-color: var(--accent); }
+input[type=text], input[type=number], textarea {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+  font: 13px var(--mono);
+  padding: 8px 0;
+  outline: none;
+  transition: border-color .15s;
+}
+input[type=text]:focus, input[type=number]:focus, textarea:focus { border-bottom-color: var(--accent); }
+textarea { resize: vertical; min-height: 120px; font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }

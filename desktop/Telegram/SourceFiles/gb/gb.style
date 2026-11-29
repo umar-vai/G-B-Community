@@ -1,0 +1,497 @@
+/*
+This file is part of GB, a fork of Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+using "ui/basic.style";
+using "ui/widgets/widgets.style";
+using "intro/intro.style";
+
+// Placeholder pages for the GB sections (Feed, Transfers).
+gbPageMaxWidth: 480px;
+gbPagePadding: margins(32px, 96px, 32px, 32px);
+gbPageTitle: FlatLabel(introTitle) {
+	align: align(top);
+}
+gbPageAboutSkip: 12px;
+gbPageAbout: FlatLabel(introDescription) {
+	align: align(top);
+}
+
+// Home: the downloader.
+gbDlMaxWidth: 820px;
+gbDlPadding: margins(16px, 12px, 16px, 0px);
+gbDlFieldSkip: 8px;
+gbDlTopSkip: 8px;
+gbDlTabsSkip: 4px;
+gbDlRowPadding: margins(16px, 8px, 16px, 8px);
+gbDlThumbSize: 54px;
+gbDlInnerSize: 40px;
+gbDlNameLeft: 12px;
+gbDlNameTop: 9px;
+gbDlStatusTop: 29px;
+gbDlInfoTop: 47px;
+gbDlExtFont: font(13px semibold);
+gbDlRadialLine: 3px;
+gbDlEmptyTop: 72px;
+gbDlEmpty: FlatLabel(introDescription) {
+	align: align(top);
+}
+gbDlSummary: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+}
+gbDlSummaryHeight: 22px;
+gbDlBoxTitle: FlatLabel(defaultFlatLabel) {
+	style: semiboldTextStyle;
+	minWidth: 280px;
+	maxHeight: 60px;
+}
+gbDlBoxAbout: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	minWidth: 280px;
+}
+
+// The browser's "New download" window (a separate window, like IDM's).
+gbCaptureWidth: 540px;
+gbCapturePadding: margins(24px, 6px, 24px, 14px);
+gbCaptureSkip: 8px;
+gbCaptureTitle: FlatLabel(defaultFlatLabel) {
+	style: TextStyle(semiboldTextStyle) {
+		font: font(15px semibold);
+	}
+	minWidth: 100px;
+	maxHeight: 44px;
+}
+gbCaptureText: FlatLabel(defaultFlatLabel) {
+	minWidth: 100px;
+}
+gbCaptureAbout: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	minWidth: 100px;
+}
+gbCaptureStatus: FlatLabel(defaultFlatLabel) {
+	textFg: attentionButtonFg;
+	minWidth: 60px;
+	maxHeight: 40px;
+}
+gbCaptureBarHeight: 6px;
+gbCaptureDropHeight: 52px;
+gbCaptureButtonSkip: 4px;
+
+// Feed.
+gbFeedMaxWidth: 640px;
+gbFeedPadding: margins(16px, 12px, 16px, 0px);
+gbFeedCardPadding: margins(22px, 18px, 22px, 8px);
+gbFeedHeaderHeight: 48px;
+gbFeedUserpic: 44px;
+gbFeedNameLeft: 58px;
+gbFeedNameTop: 5px;
+gbFeedSubTop: 27px;
+gbFeedSkip: 12px;
+gbFeedFileHeight: 136px;
+gbFeedPayloadTop: 74px;
+gbFeedPayloadPad: 14px;
+gbFeedPayloadLabel: font(10px "IBM Plex Mono");
+gbFeedPayloadValue: font(12px semibold "IBM Plex Mono");
+gbFeedTgFont: font(9px semibold "IBM Plex Mono");
+gbFeedFileThumb: 44px;
+gbFeedImageMaxHeight: 420px;
+gbFeedBadgeFont: font(11px semibold);
+gbFeedBadgePadding: margins(6px, 2px, 6px, 2px);
+gbFeedText: FlatLabel(defaultFlatLabel) {
+	style: TextStyle(defaultTextStyle) {
+		font: font(15px);
+		lineHeight: 23px;
+	}
+	minWidth: 100px;
+}
+gbFeedSub: FlatLabel(defaultFlatLabel) {
+	style: TextStyle(defaultTextStyle) {
+		font: font(11px "IBM Plex Mono");
+	}
+	textFg: windowSubTextFg;
+	minWidth: 100px;
+}
+gbFeedName: FlatLabel(defaultFlatLabel) {
+	style: semiboldTextStyle;
+	minWidth: 100px;
+}
+gbFeedTitle: FlatLabel(defaultFlatLabel) {
+	style: TextStyle(semiboldTextStyle) {
+		font: font(16px semibold);
+	}
+	minWidth: 100px;
+}
+gbFeedActionsHeight: 38px;
+gbFeedActionSkip: 20px;
+gbFeedSignInTop: 96px;
+
+// Feed menu in the left column.
+gbNavTitle: FlatLabel(defaultFlatLabel) {
+	style: TextStyle(semiboldTextStyle) {
+		font: font(20px semibold);
+	}
+	textFg: windowBoldFg;
+	minWidth: 100px;
+}
+gbNavTitlePadding: margins(22px, 18px, 22px, 0px);
+gbNavSlogan: FlatLabel(defaultFlatLabel) {
+	textFg: windowActiveTextFg;
+	minWidth: 100px;
+}
+gbNavSloganPadding: margins(22px, 2px, 22px, 14px);
+
+// Feed cards ("GnB Uplink": square instrument panels with corner ticks).
+gbFeedCardRadius: 2px;
+gbHudTick: 10px;
+gbFeedCardSkip: 12px;
+gbFeedSummaryHeight: 32px;
+gbFeedReactionBubble: 26px;
+gbFeedReactionOverlap: 6px;
+gbFeedReactionInner: 22px;
+gbFeedCommentGifWidth: 200px;
+gbFeedGifMaxHeight: 240px;
+
+// Background uploads bar on top of the Feed.
+gbUploadRowHeight: 80px;
+gbUploadButtonHeight: 30px;
+gbUploadThumb: 40px;
+gbUploadTitleTop: 14px;
+gbUploadSubTop: 34px;
+gbUploadBarTop: 58px;
+gbUploadBarHeight: 4px;
+gbFeedActionIcon: 28px;
+gbFeedActionIconSkip: 6px;
+gbFeedCommentUserpic: 32px;
+gbFeedCommentPadding: margins(12px, 7px, 12px, 7px);
+gbFeedWriteHeight: 36px;
+gbFeedWriteSkip: 14px;
+gbFeedComposerHeight: 40px;
+gbFeedComposerSkip: 10px;
+
+// Compose box: big, clear choices.
+gbComposeChipHeight: 34px;
+gbComposeChip: RoundButton(defaultLightButton) {
+	width: -24px;
+	height: 34px;
+	textTop: 8px;
+	radius: 2px;
+	style: semiboldTextStyle;
+}
+gbComposeTypeHeight: 64px;
+gbComposeTypeSkip: 8px;
+gbComposeTypeRadius: 2px;
+gbComposeDropHeight: 96px;
+gbComposeThumb: 72px;
+gbComposeHint: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	minWidth: 100px;
+}
+gbComposeIconFont: font(20px);
+
+// Facebook-size reaction pill (Telegram's animated reactions, bigger).
+gbReactPillCell: 48px;
+gbReactPillImage: 44px;
+gbReactPillPad: 6px;
+
+// Profile page (Facebook layout).
+gbProfileMaxWidth: 760px;
+gbProfileCoverHeight: 220px;
+gbProfilePhoto: 150px;
+gbProfilePhotoBorder: 4px;
+gbProfilePhotoLeft: 28px;
+gbProfileTopBarHeight: 48px;
+gbProfileName: FlatLabel(defaultFlatLabel) {
+	style: TextStyle(semiboldTextStyle) {
+		font: font(26px semibold);
+	}
+	textFg: windowBoldFg;
+	minWidth: 100px;
+}
+gbProfileSub: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	minWidth: 100px;
+}
+gbProfileStatValue: font(18px semibold);
+gbProfileStatHeight: 58px;
+gbProfileButton: RoundButton(defaultActiveButton) {
+	width: -28px;
+	height: 36px;
+	textTop: 9px;
+	radius: 2px;
+	style: semiboldTextStyle;
+}
+gbProfileLightButton: RoundButton(defaultLightButton) {
+	width: -28px;
+	height: 36px;
+	textTop: 9px;
+	radius: 2px;
+	style: semiboldTextStyle;
+}
+
+// "GnB Uplink" rail icons (Resources/icons/gb, made by design/theme/make_icons.py).
+gbRailHome: icon {{ "gb/gb_home", sideBarIconFg }};
+gbRailHomeActive: icon {{ "gb/gb_home", sideBarIconFgActive }};
+gbRailFeed: icon {{ "gb/gb_feed", sideBarIconFg }};
+gbRailFeedActive: icon {{ "gb/gb_feed", sideBarIconFgActive }};
+gbRailChats: icon {{ "gb/gb_chats", sideBarIconFg }};
+gbRailChatsActive: icon {{ "gb/gb_chats", sideBarIconFgActive }};
+gbRailXfer: icon {{ "gb/gb_xfer", sideBarIconFg }};
+gbRailXferActive: icon {{ "gb/gb_xfer", sideBarIconFgActive }};
+
+// G&B text logo at the top of the rail, like the prototype: white G and B,
+// red &, corner ticks (layers from design/logo/make-logo.ps1).
+gbRailLogo: icon {
+	{ "gb/gb_logo_ticks", windowSubTextFg },
+	{ "gb/gb_logo_ink", windowBoldFg },
+	{ "gb/gb_logo_red", activeButtonBg },
+};
+gbRailLogoUnread: icon {
+	{ "gb/gb_logo_ticks", windowSubTextFg },
+	{ "gb/gb_logo_ink", windowBoldFg },
+	{ "gb/gb_logo_red", activeButtonBg },
+	{ "gb/gb_logo_dot", sideBarBadgeBg },
+};
+gbRailLogoUnreadMuted: icon {
+	{ "gb/gb_logo_ticks", windowSubTextFg },
+	{ "gb/gb_logo_ink", windowBoldFg },
+	{ "gb/gb_logo_red", activeButtonBg },
+	{ "gb/gb_logo_dot", sideBarBadgeBgMuted },
+};
+
+// Intel column beside the Feed: globe + contacts.
+gbIntelWidth: 300px;
+gbIntelMinFeed: 520px;
+gbIntelSkip: 16px;
+gbIntelPad: 10px;
+gbIntelLabelHeight: 26px;
+gbIntelRowHeight: 46px;
+gbIntelUserpic: 32px;
+gbIntelOnlineDot: 8px;
+
+// Status bar under the Feed: engines, speed, CPU / memory, UTC clock.
+gbStatusHeight: 26px;
+gbStatusFont: font(10px "IBM Plex Mono");
+gbStatusSkip: 8px;
+gbStatusDot: 6px;
+
+// Feed header ("GnB Uplink"): mono upper-case tabs with a red bar, square
+// buttons and a flat search field.
+gbHudMonoStyle: TextStyle(defaultTextStyle) {
+	font: font(12px semibold "IBM Plex Mono");
+}
+gbFeedTabs: SettingsSlider(defaultTabsSlider) {
+	barStroke: 2px;
+	barRadius: 0px;
+	labelStyle: gbHudMonoStyle;
+	labelFg: windowSubTextFg;
+	labelFgActive: windowBoldFg;
+	rippleBgActive: windowBgOver;
+}
+gbHudButton: RoundButton(defaultLightButton) {
+	radius: 0px;
+	textFg: windowSubTextFg;
+	textFgOver: windowBoldFg;
+	style: gbHudMonoStyle;
+}
+
+// Row of people on top of the Feed.
+gbPeopleHeight: 106px;
+gbPeoplePad: 16px;
+gbPeopleCell: 64px;
+gbPeopleSkip: 10px;
+gbPeoplePhoto: 50px;
+gbPeopleRing: 3px;
+gbPeopleLabelSkip: 6px;
+
+// Window-wide "GnB Uplink" frame (gb/shell): rail | header / stage | intel /
+// status bar. Fonts: mono labels, display headings (IBM Plex Mono and
+// Chakra Petch once the font files are in; system stand-ins until then).
+gbShellMono: font(11px "IBM Plex Mono");
+gbShellMonoBold: font(11px semibold "IBM Plex Mono");
+gbShellDisplay: font(13px semibold "Chakra Petch");
+gbShellBadgeFont: font(10px semibold "IBM Plex Mono");
+gbShellHeaderHeight: 56px;
+gbShellGap: 12px;
+gbShellPadRight: 16px;
+gbShellIntelWidth: 316px;
+gbShellIntelMinWindow: 1180px;
+gbShellSearchWidth: 280px;
+gbShellSearchMinWidth: 160px;
+gbShellSearchHeight: 36px;
+gbShellSearchPad: 12px;
+gbShellSearchSkip: 8px;
+gbShellSearchField: InputField(defaultInputField) {
+	textBg: windowBg;
+	textBgActive: windowBg;
+	textMargins: margins(0px, 9px, 4px, 6px);
+	placeholderFg: sideBarTextFg;
+	placeholderFgActive: sideBarTextFg;
+	placeholderFgError: sideBarTextFg;
+	placeholderMargins: margins(0px, 0px, 0px, 0px);
+	placeholderScale: 0.;
+	placeholderShift: -50px;
+	placeholderFont: font(12px "IBM Plex Mono");
+	borderFg: windowBg;
+	borderFgActive: windowBg;
+	borderFgError: windowBg;
+	border: 0px;
+	borderActive: 0px;
+	style: TextStyle(defaultTextStyle) {
+		font: font(12px "IBM Plex Mono");
+	}
+	heightMin: 34px;
+}
+gbShellTabPad: 16px;
+gbShellTabSkip: 2px;
+gbShellTabIconSkip: 8px;
+gbShellTabBar: 2px;
+gbShellTelemetrySkip: 16px;
+gbShellTelemetryMinWidth: 1100px;
+gbShellButton: 38px;
+gbShellButtonSkip: 8px;
+gbShellBadgeHeight: 16px;
+gbShellBadgeShift: 6px;
+
+gbTabFeed: icon {{ "gb/gb_tab_feed", sideBarIconFg }};
+gbTabFeedActive: icon {{ "gb/gb_tab_feed", windowFg }};
+gbTabNeed: icon {{ "gb/gb_tab_need", sideBarIconFg }};
+gbTabNeedActive: icon {{ "gb/gb_tab_need", windowFg }};
+gbTabHave: icon {{ "gb/gb_tab_have", sideBarIconFg }};
+gbTabHaveActive: icon {{ "gb/gb_tab_have", windowFg }};
+gbTabGroups: icon {{ "gb/gb_tab_groups", sideBarIconFg }};
+gbTabGroupsActive: icon {{ "gb/gb_tab_groups", windowFg }};
+gbTabTrending: icon {{ "gb/gb_tab_trending", sideBarIconFg }};
+gbTabTrendingActive: icon {{ "gb/gb_tab_trending", windowFg }};
+gbShellMessages: icon {{ "gb/gb_messages", windowSubTextFg }};
+gbShellBell: icon {{ "gb/gb_bell", windowSubTextFg }};
+gbIconLike: icon {{ "gb/gb_like", windowSubTextFg }};
+gbIconComment: icon {{ "gb/gb_comment", windowSubTextFg }};
+gbIconShare: icon {{ "gb/gb_share", windowSubTextFg }};
+gbIconDownload: icon {{ "gb/gb_download", windowSubTextFg }};
+gbIconCall: icon {{ "gb/gb_call", windowSubTextFg }};
+gbIconClose: icon {{ "gb/gb_close", windowSubTextFg }};
+
+// Rail entries.
+gbRailSys: icon {{ "gb/gb_sys", sideBarIconFg }};
+gbRailTopSkip: 6px;
+gbRailSkip: 4px;
+gbRailButtonHeight: 62px;
+gbRailIconTop: 4px;
+gbRailLabelFont: font(10px semibold "IBM Plex Mono");
+gbRailLabelTop: 40px;
+gbRailLabelHeight: 16px;
+gbRailBarWidth: 2px;
+gbRailBarSkip: 12px;
+gbRailBadgeLeft: 24px;
+gbRailBadgeTop: 4px;
+gbRailBadgeHeight: 15px;
+
+// Status bar buttons (FX, display modes).
+gbStatusButtonFont: font(10px semibold "IBM Plex Mono");
+gbStatusButtonHeight: 18px;
+gbStatusButtonPad: 7px;
+gbStatusButtonSkip: 2px;
+
+// Uplink buttons (gb/shell/gb_hud_button).
+gbHudButtonHeight: 34px;
+gbHudButtonPad: 14px;
+
+// Home ("Downloader" view of the prototype).
+gbHomeMaxWidth: 920px;
+gbHomePadding: margins(16px, 18px, 16px, 16px);
+gbHomeTitleFont: font(22px semibold "Chakra Petch");
+gbHomeSubFont: font(13px);
+gbHomeTitleHeight: 30px;
+gbHomeSubHeight: 22px;
+gbHomeSkip: 14px;
+gbHomeLinkHeight: 42px;
+gbHomeLinkPad: 12px;
+gbHomeLinkField: InputField(defaultInputField) {
+	textBg: sideBarBg;
+	textBgActive: sideBarBg;
+	textMargins: margins(12px, 12px, 12px, 8px);
+	placeholderFg: sideBarTextFg;
+	placeholderFgActive: sideBarTextFg;
+	placeholderFgError: sideBarTextFg;
+	placeholderMargins: margins(0px, 0px, 0px, 0px);
+	placeholderScale: 0.;
+	placeholderShift: -50px;
+	placeholderFont: font(13px "IBM Plex Mono");
+	borderFg: sideBarBgRipple;
+	borderFgActive: windowSubTextFg;
+	borderFgError: sideBarBadgeBg;
+	border: 1px;
+	borderActive: 1px;
+	style: TextStyle(defaultTextStyle) {
+		font: font(13px "IBM Plex Mono");
+	}
+	heightMin: 42px;
+}
+gbHomeSplitRatio: 58;
+gbHomePad: 14px;
+gbHomeLabelFont: font(10px "IBM Plex Mono");
+gbHomePaneHeader: 38px;
+gbHomeGraphHeight: 120px;
+gbHomeGraphGap: 3px;
+gbHomeGraphMin: 2px;
+gbHomeTileHeight: 60px;
+gbHomeTileLabelTop: 10px;
+gbHomeTileValueTop: 26px;
+gbHomeTileFont: font(18px semibold "Chakra Petch");
+gbHomeLogFont: font(11px "IBM Plex Mono");
+gbHomeLogLine: 19px;
+gbHomeLogPad: 12px;
+gbHomeTabsHeight: 38px;
+gbHomeRowHeight: 78px;
+gbHomeRowPad: 14px;
+gbHomeIconWidth: 46px;
+gbHomeIconHeight: 54px;
+gbHomeIconFont: font(10px semibold "IBM Plex Mono");
+gbHomeNameFont: font(14px semibold);
+gbHomeBarHeight: 6px;
+gbHomeBarGap: 2px;
+gbHomeMetaFont: font(11px "IBM Plex Mono");
+gbHomeCtlHeight: 30px;
+
+// Transfers ("Transfers" view of the prototype).
+gbXferRowHeight: 92px;
+gbXferTagFont: font(10px semibold "IBM Plex Mono");
+
+// Profile ("Profile" view of the prototype).
+gbCoverHeight: 230px;
+gbProfileUplinkWidth: 1000px;
+gbProfileXl: 150px;
+gbProfileOverlap: 78px;
+gbProfileHeadPad: 24px;
+gbProfileHeadSkip: 24px;
+gbProfileTextTop: 10px;
+gbProfileNameMin: 220px;
+gbProfileNameFont: font(30px semibold "Chakra Petch");
+gbProfileNameHeight: 40px;
+gbProfileHandleHeight: 20px;
+gbProfileBioFont: font(14px);
+gbProfileBioLine: 22px;
+gbProfileBioSkip: 8px;
+gbProfileStatsHeight: 74px;
+gbProfileStatsWide: 640px;
+gbProfileStatPad: 16px;
+gbProfileStatFont: font(22px semibold "Chakra Petch");
+gbProfileColumnsGap: 18px;
+gbProfileColumnsMin: 760px;
+gbProfileSideWidth: 300px;
+gbProfileCardPad: 16px;
+gbProfileKvHeight: 24px;
+gbProfileSparkHeight: 60px;
+gbProfileGridGap: 10px;
+gbProfileGridName: 22px;
+gbProfileGridFont: font(12px);
+gbMiniChatWidth: 340px;
+gbMiniChatHeight: 460px;
+gbMiniChatTitle: 48px;
+gbMiniChatButton: 28px;
+gbMiniChatUserpic: 30px;
+gbMiniChatName: font(13px semibold);
+gbMiniChatSkip: 10px;
+gbMiniChatHead: 44px;

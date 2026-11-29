@@ -1,0 +1,16 @@
+name: Feature request
+description: What should G&B do that it doesn't do yet?
+title: "[Feature] "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+      description: Write in English or Bangla.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: How would it help you?
