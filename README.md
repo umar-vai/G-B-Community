@@ -20,7 +20,21 @@ An independent, unofficial app with no affiliation to Telegram. The desktop app 
 | `design/` | sources for the theme, icons and logo | | |
 | mobile app | | not started | |
 
+## Open-source development
+
+This is the canonical project repository; [gb-tdesktop](https://github.com/umar-vai/gb-tdesktop) is a separate desktop fork. The desktop and web upstream histories are credited separately from G&B-specific work.
+
+- [Architecture, source provenance and build entry points](docs/architecture.md)
+- [Contributing](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security and privacy reporting](SECURITY.md)
+- [Release safety, testing and rollback](docs/release-safety.md)
+- [OpenSSF Criticality Score measurement](docs/criticality.md)
+
+Desktop CI currently has a known Windows library preparation failure; the most recent web and website checks passed at the baseline recorded in the release safety guide. No new release is implied by these documentation updates.
+
 ## Shipping an update
+
+Before changing the version or pushing runtime changes to main, follow the [release safety gates](docs/release-safety.md). Use an isolated validation branch first.
 
 1. Change something in `desktop/` or `p2pd/`.
 2. To send it to users, raise `kVersion` by one and update `kVersionString` in

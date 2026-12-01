@@ -1,0 +1,27 @@
+name: Bug report
+description: Report a reproducible problem specific to G&B Community
+title: "[Bug]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and expected behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: G&B version or commit and platform
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction steps
+      description: Use authorized synthetic files/accounts; redact personal data, cookies, session tokens and keys. Report vulnerabilities privately.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Redacted evidence or error
