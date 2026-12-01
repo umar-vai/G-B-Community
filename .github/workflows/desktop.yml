@@ -6,11 +6,11 @@
 #            in one run, it saves what it has and starts the next run itself.
 #   build    Telegram.exe (Release), p2pd.exe and the installer.
 #   publish  update zip + installer + signed manifest to Cloudflare R2.
-name: Desktop
+name: GB Desktop test build (no release)
 
 on:
   push:
-    branches: [main]
+    branches: [ci/gb-desktop-build-validation]
     paths:
       - 'desktop/**'
       - 'p2pd/**'
@@ -40,7 +40,7 @@ jobs:
     timeout-minutes: 355
     permissions:
       contents: read
-      actions: write
+      actions: read
     outputs:
       key: ${{ steps.key.outputs.key }}
     defaults:
@@ -60,7 +60,7 @@ jobs:
         id: key
         shell: bash
         run: |
-          hash=$( (cat gb/src/desktop/Telegram/build/prepare/prepare.py; echo "$SDK $QT win64 v1") | sha256sum | cut -c1-24)
+          hash=$( (cat gb/src/desktop/Telegram/build/prepare/prepare.py; echo "$SDK $QT win64 vs2022 validation-v1") | sha256sum | cut -c1-24)
           echo "key=gbwin-libs-$hash" >> "$GITHUB_OUTPUT"
 
       # lookup-only: when the full cache exists there is nothing to do here.
@@ -146,19 +146,6 @@ jobs:
             gb/src/ThirdParty
           key: ${{ steps.key.outputs.key }}-part-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Continue in a new run
-        if: always() && steps.prepare.outcome == 'failure'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ATTEMPT: ${{ inputs.attempt || '1' }}
-        run: |
-          if [ "$ATTEMPT" -lt 4 ]; then
-            gh workflow run desktop.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f attempt=$((ATTEMPT + 1))
-            echo "::warning::Libraries are not finished. Attempt $((ATTEMPT + 1)) was started."
-          else
-            echo "::error::Libraries did not finish in 4 attempts. Read the Build libraries log."
-          fi
 
   build:
     name: Build app
@@ -204,8 +191,8 @@ jobs:
         id: api
         shell: bash
         env:
-          API_ID: ${{ secrets.TDESKTOP_API_ID }}
-          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+          API_ID: ''
+          API_HASH: ''
         run: |
           if [ -n "$API_ID" ] && [ -n "$API_HASH" ]; then
             echo "release=true" >> "$GITHUB_OUTPUT"
@@ -216,8 +203,8 @@ jobs:
 
       - name: Build Telegram.exe
         env:
-          API_ID: ${{ secrets.TDESKTOP_API_ID }}
-          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+          API_ID: ''
+          API_HASH: ''
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set "VS=%%i"
           call "%VS%\VC\Auxiliary\Build\vcvars64.bat" %SDK% -vcvars_ver=14.44 || exit /b 1
@@ -279,71 +266,4 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  publish:
-    name: Publish update
-    needs: build
-    if: needs.build.outputs.release == 'true' && github.ref == 'refs/heads/main'
-    runs-on: windows-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Is there a new version to publish?
-        id: gate
-        shell: pwsh
-        env:
-          KEY: ${{ secrets.GB_UPDATE_KEY }}
-          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $go = $false
-          $header = Get-Content desktop/Telegram/SourceFiles/gb/gb_version.h -Raw
-          if ($header -notmatch 'kVersion = (\d+);') { throw 'kVersion not found' }
-          $mine = [int]$Matches[1]
-          $latest = Invoke-RestMethod 'https://gb-api.muhammadabdullahfahad5.workers.dev/v1/app/latest?channel=beta'
-          $live = ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($latest.payload)) | ConvertFrom-Json).version
-          if ($mine -le $live) {
-            Write-Host "::notice::Build $mine is not newer than the published build $live. Raise kVersion to ship an update."
-          } elseif (-not $env:KEY -or -not $env:TOKEN) {
-            Write-Host '::warning::GB_UPDATE_KEY / CLOUDFLARE_API_TOKEN secrets are missing: nothing published.'
-          } else {
-            $go = $true
-          }
-          "go=$($go.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-
-      - uses: actions/download-artifact@v8
-        if: steps.gate.outputs.go == 'true'
-        with:
-          name: windows-app
-          path: dist
-
-      - uses: actions/download-artifact@v8
-        if: steps.gate.outputs.go == 'true'
-        with:
-          name: windows-installer
-          path: installer-out
-
-      - uses: actions/setup-node@v7
-        if: steps.gate.outputs.go == 'true'
-        with:
-          node-version: 24
-
-      - name: Publish
-        if: steps.gate.outputs.go == 'true'
-        shell: pwsh
-        env:
-          GB_UPDATE_KEY: ${{ secrets.GB_UPDATE_KEY }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          MESSAGE: ${{ github.event.head_commit.message }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          Push-Location backend; npm ci --no-audit --no-fund; Pop-Location
-          $key = Join-Path $env:RUNNER_TEMP 'update.pem'
-          [IO.File]::WriteAllText($key, $env:GB_UPDATE_KEY)
-          try {
-            $notes = ("$env:MESSAGE" -split "`n")[0]
-            $setup = (Get-ChildItem installer-out -Filter *.exe | Select-Object -First 1).FullName
-            ./installer/publish-update.ps1 -BuildDir dist -Installer $setup -Key $key -Notes $notes
-          } finally {
-            Remove-Item $key -Force -ErrorAction SilentlyContinue
-          }
+# Publication deliberately omitted on this isolated validation branch.
