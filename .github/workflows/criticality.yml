@@ -1,0 +1,33 @@
+name: OpenSSF Criticality (read-only)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/criticality.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: criticality-measurement
+  cancel-in-progress: true
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITHUB_AUTH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Install version-pinned OpenSSF tool
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GOBIN="$RUNNER_TEMP/criticality-bin"
+          go install github.com/ossf/criticality_score/v2/cmd/criticality_score@v2.0.4
+          go version -m "$GOBIN/criticality_score"
+      - name: Measure public project (deps.dev disabled)
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/criticality-bin/criticality_score" -depsdev-disable -format json -out "$RUNNER_TEMP/criticality.json" https://github.com/umar-vai/G-B-Community
+          python3 -m json.tool "$RUNNER_TEMP/criticality.json" >/dev/null
+          printf 'Repository: umar-vai/G-B-Community\nTool: v2.0.4\nOptional deps.dev lookup: disabled\n'
+          cat "$RUNNER_TEMP/criticality.json"
