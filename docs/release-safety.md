@@ -2,6 +2,10 @@
 
 Baseline: 2026-12-01, main c29e96bf10f00a781f00f790f93924c8e1ad260f. Website and Web app checks passed at this commit; Backend passed at d793a3c80633daaedcc5984a861426f01fa62351. Desktop [run 46291118479](https://github.com/umar-vai/G-B-Community/actions/runs/46291118479) failed before application compilation in Libraries: Breakpad cannot locate atlbase.h and atlcomcli.h (MSVC 14.44 ATL). Build app and Publish update were skipped. No runtime crash is established by that log. The public repository had no GitHub Releases at audit time; website-distributed versions are separate and not verified here.
 
+## ATL validation (2026-12-01)
+
+The [Windows 2025 probe](https://github.com/umar-vai/G-B-Community/actions/runs/46693277628) reproduced the missing `atlbase.h` error; that runner resolves to the VS 2026 image. The [Windows 2022 probe](https://github.com/umar-vai/G-B-Community/actions/runs/46693464972) passed a compiler syntax check including both required ATL headers using v143 14.44 and SDK 10.0.26100.0. This verifies the immediate missing-header prerequisite only, not the full desktop build. The candidate CI change is isolated on `ci/gb-windows-atl-validation`; production build and release workflow remain unchanged pending full validation.
+
 ## Non-production validation
 
 - Create a branch from the exact current main commit; record the baseline and relevant artifact/source version. Never force push or overwrite a user's local work.
