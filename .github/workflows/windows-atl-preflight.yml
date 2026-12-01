@@ -1,0 +1,21 @@
+name: GB Windows ATL preflight (no release)
+on:
+  push:
+    branches: ['ci/gb-windows-atl-validation']
+    paths: ['.github/workflows/windows-atl-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  atl:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: Verify pinned v143 compiler and ATL
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat" 10.0.26100.0 -vcvars_ver=14.44 || exit /b 1
+          > "%RUNNER_TEMP%\gb-atl.cpp" echo #include ^<atlbase.h^>
+          >> "%RUNNER_TEMP%\gb-atl.cpp" echo #include ^<atlcomcli.h^>
+          cl /nologo /Zs /EHsc "%RUNNER_TEMP%\gb-atl.cpp" || exit /b 1
+          echo ATL headers and v143 compiler preflight passed.
