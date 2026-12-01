@@ -4,6 +4,8 @@ This is the canonical project to measure: https://github.com/umar-vai/G-B-Commun
 
 Baseline 2026-12-01: public non-fork repository created 2026-11-29; GPL-3.0, main branch, 0 stars and forks, Issues enabled, Discussions disabled, no GitHub Releases. Independent adoption and dependent counts have not been established. Official OpenSSF v2.0.4 run on 2026-12-01 returned `default_score: 0.11180` (GitHub signals only, optional deps.dev lookup disabled). This is below 0.4. [Successful Actions run](https://github.com/umar-vai/G-B-Community/actions/runs/46693094070). The raw output recorded one contributor, 0.08 commit frequency, zero recent releases, closed or updated issues, GitHub mentions and contributor organizations. Repository age in months was zero. This is not evidence of full dependency coverage or program eligibility.
 
+Follow-up 2026-12-01: the same v2.0.4 GitHub-only measurement returned `0.11593` (+0.00413 over baseline). It recorded one contributor, 0.10 commit frequency, one updated issue, zero recent releases, zero GitHub mentions and zero contributor organizations. The dependency lookup remained disabled, and the 0.4 threshold and independent adoption remain open. [Raw measurement in Actions logs](https://github.com/umar-vai/G-B-Community/actions/runs/46704058304).
+
 The [read-only Actions workflow](../.github/workflows/criticality.yml) can also be manually dispatched from the repository Actions tab. It has no deployment or publication step.
 
 Run the [OpenSSF CLI](https://github.com/ossf/criticality_score) on a network-connected machine with authenticated GitHub CLI and Go:
