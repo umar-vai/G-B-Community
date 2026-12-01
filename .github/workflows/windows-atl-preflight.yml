@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   atl:
-    runs-on: windows-2025
+    runs-on: windows-2022
     timeout-minutes: 10
     steps:
       - name: Verify pinned v143 compiler and ATL
