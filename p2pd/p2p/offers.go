@@ -251,8 +251,8 @@ func (n *Node) handleChunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer f.Close()
-	if n.chunkDelay > 0 { // tests only
-		time.Sleep(n.chunkDelay)
+	if delay := time.Duration(n.chunkDelay.Load()); delay > 0 {
+		time.Sleep(delay)
 	}
 	off := idx * o.ChunkSize
 	length := min(o.ChunkSize, o.Size-off)

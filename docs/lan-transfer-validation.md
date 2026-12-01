@@ -25,4 +25,4 @@ The next engine project is to document and stabilize the existing Go API and ext
 
 ## Candidate evidence
 
-The Go package tests and go vet passed on Linux with Go 1.27.4. The Windows amd64 engine and its tests cross-compiled; no Windows test binary was executed in that check. The new fallback-port regression uses a real TCP listener, verifies the advertised port in status and invite, and compares the received file to the source hash. Native desktop compilation and two-PC Windows acceptance are still required.
+The Go package tests, go vet and five consecutive race-detector runs passed on Linux with Go 1.27.4. The race detector initially found a shared test delay changed while the chunk handler was reading it; the fixture now uses atomic access. The Windows amd64 engine and its tests cross-compiled; no Windows test binary was executed in that check. The new fallback-port regression uses a real TCP listener, verifies the advertised port in status and invite, and compares the received file to the source hash. Native desktop compilation and two-PC Windows acceptance are still required.

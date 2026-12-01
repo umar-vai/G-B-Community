@@ -116,7 +116,7 @@ func TestPauseRestartResume(t *testing.T) {
 	base := t.TempDir()
 	sender := newTestNode(t, filepath.Join(base, "a"), 256<<10)
 	defer sender.Close()
-	sender.chunkDelay = 5 * time.Millisecond
+	sender.chunkDelay.Store(int64(5 * time.Millisecond))
 	recvDir := filepath.Join(base, "b")
 	recv := newTestNode(t, recvDir, 256<<10)
 
@@ -148,7 +148,7 @@ func TestPauseRestartResume(t *testing.T) {
 	if before == 0 {
 		t.Fatal("verified progress was not persisted")
 	}
-	sender.chunkDelay = 0
+	sender.chunkDelay.Store(0)
 	served := sender.offers.list()[0].served.Load()
 	recv2.Resume(d.ID)
 	v = waitState(t, d2, StateCompleted, 30*time.Second)
