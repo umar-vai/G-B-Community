@@ -27,15 +27,20 @@ struct NavigationState {
 	std::shared_ptr<FeedViewState> feed = std::make_shared<FeedViewState>();
 };
 
+auto &Windows() {
+	static auto windows = std::map<
+		const Window::SessionController*,
+		std::unique_ptr<NavigationState>>();
+	return windows;
+}
+
 [[nodiscard]] NavigationState &State(
 		not_null<Window::SessionController*> controller) {
-	static auto windows = std::map<
-		Window::SessionController*,
-		std::unique_ptr<NavigationState>>();
+	auto &windows = Windows();
 	const auto [i, added] = windows.try_emplace(controller.get());
 	if (added) {
 		i->second = std::make_unique<NavigationState>();
-		controller->lifetime().add([=] { windows.erase(controller.get()); });
+		controller->lifetime().add([=] { Windows().erase(controller.get()); });
 	}
 	return *i->second;
 }
@@ -62,8 +67,10 @@ struct NavigationState {
 
 } // namespace
 
-Panel CurrentPanel(not_null<Window::SessionController*> controller) {
-	return State(controller).panel.current();
+Panel CurrentPanel(not_null<const Window::SessionController*> controller) {
+	const auto &windows = Windows();
+	const auto i = windows.find(controller.get());
+	return (i != end(windows)) ? i->second->panel.current() : Panel::Home;
 }
 
 rpl::producer<Panel> PanelValue(not_null<Window::SessionController*> controller) {
@@ -74,7 +81,7 @@ void ShowPanel(not_null<Window::SessionController*> controller, Panel panel) {
 	State(controller).panel = panel;
 }
 
-bool HideChatsColumn(not_null<Window::SessionController*> controller) {
+bool HideChatsColumn(not_null<const Window::SessionController*> controller) {
 	return CurrentPanel(controller) != Panel::Chats;
 }
 

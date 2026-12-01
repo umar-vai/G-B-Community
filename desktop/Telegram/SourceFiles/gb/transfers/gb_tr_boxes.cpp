@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "data/data_thread.h"
 #include "gb/downloader/gb_dl_common.h"
+#include "gb/transfers/gb_tr_card.h"
 #include "gb/transfers/gb_tr_daemon.h"
 #include "history/history.h"
 #include "history/history_item.h"
@@ -73,7 +74,7 @@ void SendInviteToChat(
 		thread->session().api().sendMessage(std::move(message));
 		*sent = true;
 		if (const auto strong = weak.get()) {
-			strong->showToast(u"Link sent. Keep GB running on this PC until "
+			strong->showToast(u"File offer sent. Keep GB running on this PC until "
 				"the transfer finishes."_q);
 		}
 		return true;
@@ -101,6 +102,19 @@ void SendFile(not_null<Window::SessionController*> controller) {
 			? u"The transfer engine is still starting, try again in a "
 				"moment."_q
 			: daemon.status().engineError);
+		return;
+	}
+	const auto &status = daemon.status();
+	if (status.lanAddrs.isEmpty() && status.networkState != u"running"_q) {
+		controller->showToast(u"No transfer route is available. Connect "
+			"to Wi-Fi or Ethernet and try again."_q);
+		return;
+	}
+	if (!status.lanAddrs.isEmpty()
+		&& status.firewall == FirewallState::Missing
+		&& !status.lanFirewallOpen
+		&& status.networkState != u"running"_q) {
+		ShowFirewallBox(controller);
 		return;
 	}
 	const auto weak = base::make_weak(controller);
@@ -250,7 +264,8 @@ void ShowFirewallBox(
 				"PC, and so that internet transfers can connect directly "
 				"(fast) instead of through a slow relay, GB's transfer "
 				"engine needs two Windows Firewall rules.\n\nWindows will "
-				"ask for administrator permission: click Yes."_q,
+				"ask for administrator permission: click Yes. Explicit "
+				"Block rules need to be reviewed by your administrator."_q,
 			st::boxLabel));
 		const auto done = std::make_shared<bool>(false);
 		const auto finish = [=] {
@@ -312,7 +327,8 @@ void WatchIncoming(not_null<Window::SessionController*> controller) {
 			&& item->originalText().text.contains(
 				QString::fromLatin1(kInvitePrefix));
 	}) | rpl::on_next([=](not_null<HistoryItem*> item) {
-		const auto info = ParseInvite(item->originalText().text);
+		const auto &text = item->originalText().text;
+		const auto info = ParseInvite(text);
 		if (!info) {
 			return;
 		}
@@ -322,7 +338,8 @@ void WatchIncoming(not_null<Window::SessionController*> controller) {
 		}
 		const auto from = item->from()->name();
 		const auto date = item->date();
-		if (base::unixtime::now() - date > kIncomingMaxAge) {
+		if (IsChatOffer(text)
+			|| base::unixtime::now() - date > kIncomingMaxAge) {
 			daemon.addPending(info->link, from, date);
 			daemon.markHandled(*info);
 			return;

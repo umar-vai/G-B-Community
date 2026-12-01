@@ -805,7 +805,7 @@ void Widget::paintEvent(QPaintEvent *e) {
 	auto top = padding.top();
 	p.setPen(Hud::Ink());
 	auto title = Hud::Tracked(st::gbHomeTitleFont, 0.04);
-	Hud::DrawTextIn(p, title, QRect(left, top, width(), st::gbHomeTitleHeight), u"DOWNLOADER"_q, style::al_left);
+	Hud::DrawTextIn(p, title, QRect(left, top, width(), st::gbHomeTitleHeight), u"XLOAD"_q, style::al_left);
 	top += st::gbHomeTitleHeight;
 	p.setPen(Hud::InkDim());
 	Hud::DrawTextIn(

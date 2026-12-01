@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_element.h"
 
+#include "gb/transfers/gb_tr_card.h" // GB: inline direct transfer offers
+
 #include "api/api_transcribes.h"
 #include "apiwrap.h"
 #include "base/unixtime.h"
@@ -1746,6 +1748,8 @@ void Element::refreshMedia(Element *replacing) {
 			}
 		}
 		_media = media->createView(this, replacing);
+	} else if (auto card = GB::Transfers::CreateChatOfferCard(this)) {
+		_media = std::move(card);
 	} else if (item->Has<HistoryServiceGramTransfer>()) {
 		_media = CreateGramTransferMedia(this, replacing);
 	} else if (item->showSimilarChannels()) {

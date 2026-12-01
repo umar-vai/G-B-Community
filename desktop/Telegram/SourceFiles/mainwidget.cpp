@@ -446,6 +446,10 @@ MainWidget::MainWidget(
 	// GB: the rail switches between pages with and without the chat list.
 	GB::PanelValue(_controller
 	) | rpl::skip(1) | rpl::on_next([=] {
+		if (GB::HideChatsColumn(_controller)) {
+			destroyThirdSection();
+			_thirdShadow.destroy();
+		}
 		updateControlsGeometry();
 	}, lifetime());
 
@@ -2143,6 +2147,8 @@ void MainWidget::showNewSection(
 
 		if (const auto entry = _mainSection->activeChat(); entry.key) {
 			_controller->setActiveChatEntry(entry);
+		} else if (dynamic_cast<GB::SectionWidget*>(_mainSection.data())) {
+			_controller->setActiveChatEntry(Dialogs::Key()); // GB
 		}
 		updateMainSectionShown();
 

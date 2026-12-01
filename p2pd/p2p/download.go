@@ -61,21 +61,22 @@ type Download struct {
 }
 
 type DownloadView struct {
-	ID        string        `json:"id"`
-	Name      string        `json:"name"`
-	State     DownloadState `json:"state"`
-	Error     string        `json:"error,omitempty"`
-	Size      int64         `json:"size"`
-	Received  int64         `json:"received"`
-	Progress  float64       `json:"progress"`
-	Speed     float64       `json:"speed"`
-	ETA       float64       `json:"eta_seconds"`
-	Peer      string        `json:"peer"`
-	Route     string        `json:"route,omitempty"` // lan, internet or direct while running
-	InviteID  string        `json:"invite_id"`
-	Dir       string        `json:"dir"`
-	FinalPath string        `json:"final_path,omitempty"`
-	Created   time.Time     `json:"created"`
+	ID              string        `json:"id"`
+	Name            string        `json:"name"`
+	State           DownloadState `json:"state"`
+	Error           string        `json:"error,omitempty"`
+	Size            int64         `json:"size"`
+	Received        int64         `json:"received"`
+	Progress        float64       `json:"progress"`
+	Speed           float64       `json:"speed"`
+	ETA             float64       `json:"eta_seconds"`
+	Peer            string        `json:"peer"`
+	Route           string        `json:"route,omitempty"` // lan, internet or direct while running
+	InviteID        string        `json:"invite_id"`
+	InviteTokenHash string        `json:"invite_token_hash"`
+	Dir             string        `json:"dir"`
+	FinalPath       string        `json:"final_path,omitempty"`
+	Created         time.Time     `json:"created"`
 }
 
 func (d *Download) isDone(i int64) bool { return d.Done[i/8]&(1<<(i%8)) != 0 }
@@ -100,7 +101,8 @@ func (d *Download) view() DownloadView {
 	if d.State == StateCompleted {
 		recv = d.Size
 	}
-	v := DownloadView{ID: d.ID, Name: d.Invite.Name, State: d.State, Error: d.Error, Size: d.Size,
+	tokenHash := sha256.Sum256([]byte(d.Invite.Token))
+	v := DownloadView{InviteTokenHash: hex.EncodeToString(tokenHash[:]), ID: d.ID, Name: d.Invite.Name, State: d.State, Error: d.Error, Size: d.Size,
 		Received: recv, Peer: peerLabel(d.Invite), Route: d.route, InviteID: d.Invite.ID, Dir: d.Dir, FinalPath: d.FinalPath, Created: d.Created}
 	if d.Size > 0 {
 		v.Progress = float64(recv) / float64(d.Size)
@@ -220,8 +222,13 @@ func (n *Node) StartDownload(invite, dir string) (*Download, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
+	n.downloadStartMu.Lock()
+	defer n.downloadStartMu.Unlock()
 	for _, d := range n.dl.all() {
-		if d.Invite.ID != inv.ID || d.Invite.Token != inv.Token || d.State == StateCompleted {
+		d.mu.Lock()
+		matches := d.Invite.ID == inv.ID && d.Invite.Token == inv.Token && d.State != StateCompleted
+		d.mu.Unlock()
+		if !matches {
 			continue
 		}
 		if strings.EqualFold(filepath.Clean(d.Dir), filepath.Clean(dir)) {
@@ -392,8 +399,9 @@ func (n *Node) runDownload(d *Download) {
 		}
 		d.Error = err.Error()
 	}
+	deleted := d.deleted
 	d.mu.Unlock()
-	if !d.deleted {
+	if !deleted {
 		n.dl.save()
 	}
 	if retry {
@@ -459,7 +467,7 @@ func (n *Node) pickRoute(ctx context.Context, inv Invite) (route, *Manifest, err
 		return route{}, nil, lanErr
 	}
 	if inv.Addr == "" {
-		return route{}, nil, fmt.Errorf("sender not reachable on this network (%v); this link works only on the same Wi-Fi/LAN until both PCs are on the GB network", lanErr)
+		return route{}, nil, fmt.Errorf("sender not reachable. Keep GB open on the sending PC, connect both PCs to the same Wi-Fi/LAN, and allow GB through the sender's firewall. If the sender changed networks, ask for a fresh offer: %w", lanErr)
 	}
 	rt, err := n.wanRoute(inv)
 	if err != nil {

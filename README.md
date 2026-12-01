@@ -25,9 +25,10 @@ An independent, unofficial app with no affiliation to Telegram. The desktop app 
 This is the canonical project repository; [gb-tdesktop](https://github.com/umar-vai/gb-tdesktop) is a separate desktop fork. The desktop and web upstream histories are credited separately from G&B-specific work.
 
 - [Architecture, source provenance and build entry points](docs/architecture.md)
-- [Contributing](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Developer quick start](docs/developer-quickstart.md), [Contributing](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Security and privacy reporting](SECURITY.md)
 - [Release safety, testing and rollback](docs/release-safety.md)
+- [Changelog](CHANGELOG.md)
 - [OpenSSF Criticality Score measurement](docs/criticality.md)
 
 Desktop CI currently has a known Windows library preparation failure; the most recent web and website checks passed at the baseline recorded in the release safety guide. No new release is implied by these documentation updates.

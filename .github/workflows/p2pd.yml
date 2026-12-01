@@ -1,0 +1,37 @@
+name: Transfer engine
+
+on:
+  pull_request:
+    paths: ['p2pd/**', '.github/workflows/p2pd.yml']
+  push:
+    branches: [main]
+    paths: ['p2pd/**', '.github/workflows/p2pd.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: p2pd on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: p2pd
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: p2pd/go.mod
+          cache-dependency-path: p2pd/go.sum
+      - run: go vet ./...
+      - run: go test ./...
+      - if: runner.os == 'Linux'
+        run: go test -race ./...

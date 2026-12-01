@@ -720,12 +720,16 @@ void Widget::updateStatus() {
 		text = u"Starting the transfer engine..."_q;
 		break;
 	case EngineState::Running: {
+		const auto needsLanRule = status.firewall == FirewallState::Missing
+			&& !status.lanFirewallOpen;
 		const auto lan = status.lanAddrs.isEmpty()
 			? u"Same Wi-Fi: no local network"_q
+			: needsLanRule
+			? u"Same Wi-Fi: allow firewall access on the sending PC"_q
 			: (u"Same Wi-Fi: ready ("_q
 				+ status.lanAddrs.front().section(':', 0, 0)
 				+ ')');
-		_ready = status.lanAddrs.isEmpty()
+		_ready = (status.lanAddrs.isEmpty() || needsLanRule)
 			? QString()
 			: (u"SAME WI-FI: READY "_q
 				+ status.lanAddrs.front().section(':', 0, 0));
@@ -745,7 +749,9 @@ void Widget::updateStatus() {
 		}
 		auto firewall = QString();
 		if (status.firewall == FirewallState::Missing) {
-			firewall = u"Firewall: blocked"_q;
+			firewall = needsLanRule
+				? u"Firewall: LAN rule missing or blocked"_q
+				: u"Firewall: internet rule missing"_q;
 			showFirewall = true;
 		} else if (status.firewall == FirewallState::Fixing) {
 			firewall = u"Firewall: waiting for permission..."_q;

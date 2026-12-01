@@ -17,7 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace GB::Strings {
 
 [[nodiscard]] inline QString Home() {
-	return u"Home"_q;
+	return u"Xload"_q;
 }
 [[nodiscard]] inline QString Feed() {
 	return u"Feed"_q;

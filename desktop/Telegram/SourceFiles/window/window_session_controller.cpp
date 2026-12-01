@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_session_controller.h"
 
+#include "gb/gb_section.h"
 #include "gb/shell/gb_shell.h" // GB: window frame
 
 #include "api/api_cloud_password.h"
@@ -2835,7 +2836,9 @@ auto SessionController::computeColumnLayout() const -> ColumnLayout {
 
 	auto bodyWidth = widget()->bodyWidget()->width() - filtersWidth();
 	// GB: the window frame's intel column takes its share on the right.
-	bodyWidth -= GB::Shell::RightSkip(widget()->bodyWidget()->width());
+	bodyWidth -= GB::Shell::RightSkip(
+		this,
+		widget()->bodyWidget()->width());
 	auto dialogsWidth = 0, chatWidth = 0, thirdWidth = 0;
 
 	auto useOneColumnLayout = [&] {
@@ -2852,7 +2855,8 @@ auto SessionController::computeColumnLayout() const -> ColumnLayout {
 		if (bodyWidth < minimalThreeColumnWidth()) {
 			return true;
 		}
-		if (_extendingForThirdSection
+		if (GB::HideChatsColumn(this)
+			|| _extendingForThirdSection
 			|| (!columns().tabbedSelectorSectionEnabled()
 				&& !columns().thirdSectionInfoEnabled())) {
 			return true;

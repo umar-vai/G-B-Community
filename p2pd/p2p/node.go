@@ -37,11 +37,12 @@ type Config struct {
 }
 
 type Node struct {
-	cfg    Config
-	ctx    context.Context
-	cancel context.CancelFunc
-	offers *offerStore
-	dl     *downloadStore
+	cfg             Config
+	ctx             context.Context
+	cancel          context.CancelFunc
+	offers          *offerStore
+	dl              *downloadStore
+	downloadStartMu sync.Mutex
 
 	wanMu      sync.RWMutex
 	wan        Transport

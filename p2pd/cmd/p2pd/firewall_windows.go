@@ -32,7 +32,7 @@ import (
 //	p2pd firewall add      (re)create the rules; asks for admin rights (UAC) itself
 //	p2pd firewall remove   delete them
 //
-// The rules are tied to this exe's path and to the two fixed ports. They
+// Rules are tied to this exe's path and the selected listener ports. They
 // cover every network type (private, public, domain): Windows marks most
 // home Wi-Fi networks as Public, where a Private-only rule does nothing.
 // That is the same scope as Windows' popup rules and Tailscale's installer.
@@ -63,6 +63,9 @@ func firewall(args []string) error {
 	lanPort := fs.Int("lan-port", p2p.DefaultLANPort, "same-network TCP port")
 	udpPort := fs.Int("udp-port", 41642, "internet-path UDP port")
 	fs.Parse(args[1:])
+	if *lanPort < 1 || *lanPort > 65535 || *udpPort < 1 || *udpPort > 65535 {
+		return errors.New("firewall ports must be between 1 and 65535")
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -116,17 +119,16 @@ func netsh(args ...string) error {
 	return nil
 }
 
-// fwApply runs elevated. Deleting every rule that names this program first
-// also removes Block rules Windows created when its popup was cancelled.
+// fwApply manages only the two rules owned by GB for this installation.
+// Explicit blocks may come from an administrator and take precedence.
 func fwApply(verb, exe string, lanPort, udpPort int) error {
-	_ = netsh("delete", "rule", "name=all", "program="+exe)
-	_ = netsh("delete", "rule", "name="+ruleTCP)
-	_ = netsh("delete", "rule", "name="+ruleUDP)
+	_ = netsh("delete", "rule", "name="+ruleTCP, "program="+exe)
+	_ = netsh("delete", "rule", "name="+ruleUDP, "program="+exe)
 	if verb == "remove" {
 		return nil
 	}
 	if err := netsh("add", "rule", "name="+ruleTCP, "dir=in", "action=allow", "program="+exe,
-		"protocol=TCP", "localport="+strconv.Itoa(lanPort), "profile=any", "enable=yes",
+		"protocol=TCP", "localport="+strconv.Itoa(lanPort), "remoteip=LocalSubnet", "profile=any", "enable=yes",
 		"description=GB transfers: receivers on the same Wi-Fi/LAN pull files from this PC (TLS, per-file token)."); err != nil {
 		return err
 	}

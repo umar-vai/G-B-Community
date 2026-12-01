@@ -37,6 +37,7 @@ struct ReceiveRow {
 	QString dir;
 	QString finalPath;
 	QString inviteId;
+	QString inviteTokenHash;
 	int64 size = 0;
 	int64 received = 0;
 	float64 progress = 0.;
@@ -83,6 +84,8 @@ struct Status {
 	QString firewallProblem;
 	QString engineError;
 	QStringList lanAddrs;
+	int lanPort = 0;
+	bool lanFirewallOpen = false;
 	QString networkState; // off, connecting, needs_login, running, failed
 	QString loginUrl;
 	QString networkError;
@@ -158,6 +161,7 @@ public:
 	void addPending(const QString &link, const QString &from, TimeId date);
 	void removePending(const QString &link);
 	[[nodiscard]] bool isReceiving(const InviteInfo &info) const;
+	[[nodiscard]] const ReceiveRow *receiveRow(const InviteInfo &info) const;
 
 private:
 	Daemon();
@@ -197,6 +201,7 @@ private:
 	bool _firewallAsked = false;
 	bool _started = false;
 	bool _polling = false;
+	bool _pollAgain = false;
 	int _watching = 0;
 	rpl::event_stream<> _updates;
 

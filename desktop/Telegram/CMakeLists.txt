@@ -1126,6 +1126,8 @@ PRIVATE
     gb/gb_version.h
     gb/transfers/gb_tr_boxes.cpp
     gb/transfers/gb_tr_boxes.h
+    gb/transfers/gb_tr_card.cpp
+    gb/transfers/gb_tr_card.h
     gb/transfers/gb_tr_daemon.cpp
     gb/transfers/gb_tr_daemon.h
     gb/transfers/gb_tr_widget.cpp

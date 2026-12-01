@@ -1,0 +1,28 @@
+# LAN transfer and desktop navigation validation
+
+## Windows acceptance test
+
+Use two Windows PCs and two test accounts on the same trusted Wi-Fi or Ethernet network. Start with v0.4.0 on both test profiles, then upgrade both to the candidate build. Keep GB running on the sending PC. Leave the GB network off to prove the LAN path independently.
+
+| Test | Expected result |
+|---|---|
+| Send a small image to the other account | The receiver sees a file offer card with name, size and Accept. The file stays untouched before Accept. |
+| Accept a large synthetic file | The card shows progress and XFER reports Same Wi-Fi. Pause and resume from XFER. Wait for completion, reopen the chat and open the file from the finished card. Compare SHA-256 with the source. |
+| Return to a v0.4.0 offer and open an offer from the upgraded app on v0.4.0 | The new desktop renders the original offer as a card. The old desktop can still use the legacy invite payload. |
+| Cancel firewall authorization or test a managed explicit Block | The sender gets a visible repair or administrator message. The receiver sees a waiting state. |
+| Repeat on a clean install, after an upgrade, and with TCP 38492 occupied | The listener port in status matches the offer and the program-specific LAN rule. Repair must work while the actual listener is active. |
+| Open emoji, stickers or GIFs as a popup and as a pinned third column | Switch Chats → Feed → Chats without clicking a conversation. The Feed has no chat picker. Chats has no Feed content, map, friend requests or mini-chat shortcuts. |
+| Repeat on narrow and wide windows and open a chat via a Feed shortcut | The conversation opens directly. Optional chat info is available through the existing chat controls. |
+| Open Xload | The rail and downloader header say Xload. Download actions and existing files are still available. |
+
+Use a fresh offer after the sender changes IP or listener port. In Windows Defender Firewall, permit the sender's installed `p2pd.exe` on the active TCP port for the local subnet. The built-in button asks for administrator permission and manages GB's own rules. If an explicit block remains, have the machine administrator review it. Test on a network without guest/client isolation. For an offer labeled LAN-only, an internet connection or a receiver-side bridge login cannot make the sender reachable.
+
+## Maintainer handoff
+
+Use a draft PR for code review and attach the p2pd CI link, native Windows desktop build, and two-PC evidence. Keep the build number at 4 until the acceptance test passes. Proceed through [release safety](release-safety.md) before preparing the signed update. Browser and native tests use synthetic data. Do not attach real chats, transfer invites, IP addresses or API keys to a public report.
+
+The next engine project is to document and stabilize the existing Go API and extract a supported CLI/SDK after the LAN update is verified. Audit the exported surface, module path, error model and compatibility before promising API stability. Treat the bridge as a separate end-to-end validation effort.
+
+## Candidate evidence
+
+The Go package tests and go vet passed on Linux with Go 1.27.4. The Windows amd64 engine and its tests cross-compiled; no Windows test binary was executed in that check. The new fallback-port regression uses a real TCP listener, verifies the advertised port in status and invite, and compares the received file to the source hash. Native desktop compilation and two-PC Windows acceptance are still required.

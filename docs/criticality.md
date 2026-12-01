@@ -15,3 +15,34 @@ bash scripts/measure-criticality.sh
 The script pins OpenSSF v2.0.4, uses the default scoring configuration and disables the optional Google Cloud deps.dev lookup (disclose that limitation). It does not modify the project or deploy anything. For a full measurement, configure authorized Google Cloud credentials and rerun the official CLI without that flag. Preserve raw JSON, date, tool version and coverage; never publish authentication tokens.
 
 Anthropic's [OSS program terms](https://www.anthropic.com/claude-for-oss-terms) list 0.4 as one criterion, not a guarantee of acceptance. The OpenSSF Criticality Score is not the OpenSSF Scorecard security rating. Documentation improves maintainability but does not establish criticality. Never fabricate activity, treat upstream popularity as independent adoption, or submit a score that was not measured.
+
+## Tracking progress
+
+After substantive releases or independently verifiable adoption, rerun the official score under the same configuration and record the raw artifact. Track independent contributors, shipped releases and downstream integrations with dates and links. Keep source history, runtime validations and self-reported usage separate. The 0.4 threshold stays pending until a measured result meets it.
+
+## Maintainer checklist
+
+The following 20 work items group the repository readiness tasks by owner responsibility. Recheck GitHub settings before marking them complete if you are working from a fork.
+
+| Area | Work item | State |
+|---|---|---|
+| Repository management | Set the description, homepage and topics | Verified on the canonical GitHub repository |
+| Repository management | Enable GitHub Discussions | Verified |
+| Repository management | Enable private vulnerability reporting | Verified |
+| Repository management | Protect main against deletion and force pushes without interrupting deployment | GitHub requested owner reauthentication at save |
+| Repository management | Document maintainer and reviewer workflow | CONTRIBUTING |
+| Developer experience | Provide a quick start | Developer quick start |
+| Developer experience | Document build entry points and prerequisites | Architecture, quick start and CI |
+| Developer experience | Provide actionable issue and PR templates | Existing templates and updated bug form |
+| Developer experience | Run a standalone engine check on PRs | Transfer engine workflow |
+| Developer experience | Document LAN troubleshooting and the SDK/CLI handoff | LAN transfer validation |
+| Security and readability | Publish the reporting policy | SECURITY |
+| Security and readability | Document release safety and rollback | Release safety |
+| Security and readability | Keep LAN rules app-, port- and subnet-scoped | Transfer engine and Windows helper code |
+| Security and readability | Document code ownership and third-party provenance | Architecture and CONTRIBUTING |
+| Security and readability | Verify Windows build/runtime and privacy-sensitive changes | Engine checks and a two-PC Windows acceptance matrix |
+| Public distribution | Maintain a link to the official installer | README and official download page |
+| Public distribution | Publish a source-tagged GitHub release | Pending verified Windows candidate |
+| Public distribution | Provide installer SHA-256 and release notes | CI generates SHA-256 for the candidate installer; public release pending |
+| Public distribution | Document supported software and keep a changelog | Changelog and release safety; confirm platform details against the release |
+| Public distribution | Collect independent adoption evidence and remeasure | Pending evidence and a new official score |
