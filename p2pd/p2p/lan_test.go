@@ -148,7 +148,7 @@ func TestLANWrongCertificateFallsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	v2 := waitState(t, d2, StateWaiting, 10*time.Second)
-	if !strings.Contains(v2.Error, "same Wi-Fi") {
+	if !strings.Contains(v2.Error, "peer is not the sender named in the invite") {
 		t.Fatalf("unexpected error %q", v2.Error)
 	}
 }
