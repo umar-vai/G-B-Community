@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"net/netip"
 	"strings"
 )
 
@@ -19,6 +20,7 @@ const InvitePrefix = "gb://transfer/"
 type Invite struct {
 	V     int      `json:"v"`
 	Addr  string   `json:"a,omitempty"` // sender's peer server over the GB network (tailnet IP); empty = LAN only
+	WAN   []string `json:"w,omitempty"` // publicly reachable TLS endpoint candidates
 	LAN   []string `json:"l,omitempty"` // sender's LAN host:port list (TLS)
 	Cert  string   `json:"f,omitempty"` // hex SHA-256 of the sender's LAN certificate
 	ID    string   `json:"i"`
@@ -55,14 +57,23 @@ func ParseInvite(s string) (Invite, error) {
 	if inv.V < 1 || inv.V > 2 || inv.ID == "" || inv.Token == "" || inv.Size < 0 {
 		return Invite{}, errors.New("unsupported or incomplete invite")
 	}
-	if inv.Addr == "" && (len(inv.LAN) == 0 || inv.Cert == "") {
+	if inv.Addr == "" && (len(inv.LAN)+len(inv.WAN) == 0 || inv.Cert == "") {
 		return Invite{}, errors.New("invite has no address to reach the sender")
 	}
-	if len(inv.LAN) > 0 && len(inv.Cert) != 64 {
+	if len(inv.LAN)+len(inv.WAN) > 0 && len(inv.Cert) != 64 {
 		return Invite{}, errors.New("invite has a damaged LAN fingerprint")
 	}
 	if len(inv.LAN) > 16 {
 		inv.LAN = inv.LAN[:16]
+	}
+	if len(inv.WAN) > 8 {
+		return Invite{}, errors.New("too many internet endpoints")
+	}
+	for _, raw := range inv.WAN {
+		addr, err := netip.ParseAddrPort(raw)
+		if err != nil || addr.Port() == 0 || !publicEndpoint(addr.Addr()) {
+			return Invite{}, errors.New("invalid internet endpoint")
+		}
 	}
 	return inv, nil
 }

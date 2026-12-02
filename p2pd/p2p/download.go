@@ -466,6 +466,13 @@ func (n *Node) pickRoute(ctx context.Context, inv Invite) (route, *Manifest, err
 	if errors.As(lanErr, &pe) {
 		return route{}, nil, lanErr
 	}
+	if len(inv.WAN) > 0 {
+		rt, m, err := n.probeTLS(ctx, inv, inv.WAN, RouteInternet, 5*time.Second)
+		if err == nil || errors.As(err, &pe) {
+			return rt, m, err
+		}
+		return route{}, nil, fmt.Errorf("the sender is not directly reachable over the internet; the firewall or router may be blocking the connection: %w", err)
+	}
 	if inv.Addr == "" {
 		return route{}, nil, fmt.Errorf("sender not reachable. Keep GB open on the sending PC, connect both PCs to the same Wi-Fi/LAN, and allow GB through the sender's firewall. If the sender changed networks, ask for a fresh offer: %w", lanErr)
 	}

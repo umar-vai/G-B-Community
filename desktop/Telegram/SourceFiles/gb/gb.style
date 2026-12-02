@@ -10,6 +10,9 @@ using "intro/intro.style";
 
 // Placeholder pages for the GB sections (Feed, Transfers).
 gbPageMaxWidth: 480px;
+gbFeedScroll: ScrollArea(defaultScrollArea) {
+	barHidden: true;
+}
 gbPagePadding: margins(32px, 96px, 32px, 32px);
 gbPageTitle: FlatLabel(introTitle) {
 	align: align(top);

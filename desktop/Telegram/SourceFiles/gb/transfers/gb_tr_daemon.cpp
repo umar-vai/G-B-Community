@@ -126,13 +126,14 @@ std::optional<InviteInfo> ParseInvite(const QString &text) {
 	};
 	const auto addr = object.value(u"a"_q).toString();
 	const auto lan = object.value(u"l"_q).toArray();
-	result.lanOnly = addr.isEmpty();
+	const auto internet = object.value(u"w"_q).toArray();
+	result.lanOnly = addr.isEmpty() && internet.isEmpty();
 	if (version < 1
 		|| version > 2
 		|| result.id.isEmpty()
 		|| result.token.isEmpty()
 		|| result.size < 0
-		|| (addr.isEmpty() && lan.isEmpty())) {
+		|| (result.lanOnly && lan.isEmpty())) {
 		return std::nullopt;
 	}
 	if (result.name.isEmpty()) {
@@ -176,6 +177,19 @@ Daemon::Daemon()
 
 Daemon::~Daemon() {
 	stop();
+}
+
+void Daemon::trackMapPeer(MapPeer peer) {
+	const auto same = [&](const MapPeer &other) {
+		return other.account == peer.account
+			&& other.inviteId == peer.inviteId
+			&& other.sending == peer.sending;
+	};
+	_mapPeers.erase(ranges::remove_if(_mapPeers, same), end(_mapPeers));
+	if (_mapPeers.size() == 128) {
+		_mapPeers.erase(begin(_mapPeers));
+	}
+	_mapPeers.push_back(std::move(peer));
 }
 
 void Daemon::ensureStarted() {
@@ -229,20 +243,8 @@ void Daemon::startProcess() {
 		u"-download-dir"_q, downloads,
 		u"-api"_q, u"127.0.0.1:0"_q,
 	};
-	if (_internet) {
-		// -v logs magicsock/disco details (endpoints, pings, direct or
-		// relay) to p2pd.log, needed to debug paths during testing.
-		args.push_back(u"-tailscale"_q);
-		args.push_back(u"-v"_q);
-	}
 	checkFirewall();
 	_process = new QProcess();
-	if (_internet && !_joinKey.isEmpty()) {
-		// Through the environment, so the key is not in the command line.
-		auto env = QProcessEnvironment::systemEnvironment();
-		env.insert(u"TS_AUTHKEY"_q, _joinKey);
-		_process->setProcessEnvironment(env);
-	}
 	_process->setProcessChannelMode(QProcess::MergedChannels);
 	_process->setStandardOutputFile(data + u"/p2pd.log"_q);
 	const auto process = _process;
@@ -330,29 +332,6 @@ void Daemon::setWatching(bool watching) {
 		if (_status.engine == EngineState::Running && !_polling) {
 			poll();
 		}
-	}
-}
-
-void Daemon::setInternetEnabled(bool enabled) {
-	if (_internet == enabled) {
-		return;
-	}
-	_internet = enabled;
-	saveSettings();
-	if (_started) {
-		restart();
-	}
-}
-
-void Daemon::setJoinKey(const QString &key) {
-	const auto trimmed = key.trimmed();
-	if (_joinKey == trimmed) {
-		return;
-	}
-	_joinKey = trimmed;
-	saveSettings();
-	if (_started && _internet) {
-		restart();
 	}
 }
 
@@ -475,9 +454,7 @@ void Daemon::schedulePoll() {
 		return row.speed > 0.;
 	});
 	const auto fast = _watching > 0
-		|| active
-		|| _status.networkState == u"connecting"_q
-		|| _status.networkState == u"needs_login"_q;
+		|| active;
 	_timer->start(fast ? kFastPoll : kSlowPoll);
 }
 
@@ -572,10 +549,7 @@ void Daemon::applyStatus(const QByteArray &data) {
 	for (const auto value : lan.value(u"addrs"_q).toArray()) {
 		_status.lanAddrs.push_back(value.toString());
 	}
-	const auto network = object.value(u"network"_q).toObject();
-	_status.networkState = network.value(u"state"_q).toString();
-	_status.loginUrl = network.value(u"login_url"_q).toString();
-	_status.networkError = network.value(u"error"_q).toString();
+	_status.directInternet = object.value(u"direct_internet"_q).toBool();
 	_status.downloadDir = object.value(u"download_dir"_q).toString();
 }
 
@@ -775,8 +749,6 @@ void Daemon::loadSettings() {
 		return;
 	}
 	const auto object = QJsonDocument::fromJson(file.readAll()).object();
-	_internet = object.value(u"internet"_q).toBool();
-	_joinKey = object.value(u"join_key"_q).toString();
 	_firewallAsked = object.value(u"firewall_asked"_q).toBool();
 	for (const auto value : object.value(u"handled"_q).toArray()) {
 		_handled.push_back(value.toString());
@@ -808,14 +780,10 @@ void Daemon::saveSettings() {
 		});
 	}
 	auto object = QJsonObject{
-		{ u"internet"_q, _internet },
 		{ u"firewall_asked"_q, _firewallAsked },
 		{ u"handled"_q, handled },
 		{ u"pending"_q, pending },
 	};
-	if (!_joinKey.isEmpty()) {
-		object.insert(u"join_key"_q, _joinKey);
-	}
 	auto file = QFile(SettingsPath());
 	if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
 		file.write(QJsonDocument(object).toJson());

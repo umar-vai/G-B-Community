@@ -582,7 +582,10 @@ public:
 	void setAboutView(AboutView *view);
 	void aboutViewReplaced(const Element *was);
 	void updateSize();
+	[[nodiscard]] int userpicLeft(not_null<Element*> view) const; // GB
 	void overrideChatMode(std::optional<ElementChatMode> mode);
+	void setMiniChat() { _miniChat = true; } // GB
+	bool elementIsMiniChat() const override { return _miniChat; }
 
 	// Accessibility.
 	QAccessible::Role accessibilityRole() override {
@@ -1105,6 +1108,7 @@ private:
 	bool _showFinished = false;
 	bool _resizePending = false;
 	std::optional<ElementChatMode> _overrideChatMode;
+	bool _miniChat = false; // GB
 
 	int _accessibilityFocusedIndex = -1;
 	bool _announceFirstMessages = false;

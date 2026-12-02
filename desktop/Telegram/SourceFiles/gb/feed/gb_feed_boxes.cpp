@@ -149,9 +149,10 @@ not_null<Ui::InputField*> AddField(
 // A person: userpic, name and a sub line; clickable.
 class PersonRow final : public Ui::AbstractButton {
 public:
-	PersonRow(QWidget *parent, const QJsonObject &user, const QString &sub)
+	PersonRow(QWidget *parent, const QJsonObject &user, const QString &sub,
+			Main::Session *session = nullptr)
 	: AbstractButton(parent)
-	, _userpic(this, user, st::gbFeedUserpic)
+	, _userpic(this, user, st::gbFeedUserpic, session)
 	, _name(this, NameOf(user), st::gbFeedName)
 	, _sub(this, sub, st::gbFeedSub) {
 		for (const auto w : std::initializer_list<QWidget*>{
@@ -1266,7 +1267,8 @@ void ShowCommentsBox(Controller controller, const QJsonObject &post) {
 						sub = u"reply to "_q + authors[parent] + u" • "_q + sub;
 					}
 					const auto indent = parent ? st::gbFeedNameLeft : 0;
-					const auto row = strong->add(object_ptr<PersonRow>(strong, user, sub));
+					const auto row = strong->add(object_ptr<PersonRow>(
+						strong, user, sub, &controller->session()));
 					const auto userId = uint64(IdOf(user.value(u"id"_q)));
 					row->setClickedCallback([=] {
 						ShowProfileBox(controller, userId);

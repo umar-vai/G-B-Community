@@ -86,9 +86,7 @@ struct Status {
 	QStringList lanAddrs;
 	int lanPort = 0;
 	bool lanFirewallOpen = false;
-	QString networkState; // off, connecting, needs_login, running, failed
-	QString loginUrl;
-	QString networkError;
+	bool directInternet = false;
 	QString downloadDir;
 };
 
@@ -97,6 +95,15 @@ struct Status {
 class Daemon final : public QObject {
 public:
 	static Daemon &Instance();
+
+	struct MapPeer {
+		uint64 account = 0;
+		uint64 user = 0;
+		QString inviteId;
+		bool sending = false;
+	};
+	void trackMapPeer(MapPeer peer);
+	[[nodiscard]] const std::vector<MapPeer> &mapPeers() const { return _mapPeers; }
 
 	void ensureStarted();
 	void restart();
@@ -119,18 +126,6 @@ public:
 
 	// While a Transfers page is visible, poll every second.
 	void setWatching(bool watching);
-
-	[[nodiscard]] bool internetEnabled() const {
-		return _internet;
-	}
-	void setInternetEnabled(bool enabled);
-
-	// A reusable Tailscale auth key ("join key") so a PC joins the test
-	// network without a browser sign-in. Passed to p2pd as TS_AUTHKEY.
-	[[nodiscard]] bool hasJoinKey() const {
-		return !_joinKey.isEmpty();
-	}
-	void setJoinKey(const QString &key);
 
 	// Re-reads the firewall rules (fast, no admin rights needed).
 	FirewallState checkFirewall();
@@ -194,10 +189,9 @@ private:
 	std::vector<ReceiveRow> _receiving;
 	std::vector<SendRow> _sending;
 	std::vector<PendingRow> _pending;
+	std::vector<MapPeer> _mapPeers;
 	base::flat_map<QString, std::pair<int64, crl::time>> _servedSamples;
 	QStringList _handled;
-	QString _joinKey;
-	bool _internet = false;
 	bool _firewallAsked = false;
 	bool _started = false;
 	bool _polling = false;

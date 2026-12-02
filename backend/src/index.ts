@@ -65,7 +65,7 @@ async function route(req: Request, env: Env): Promise<Response> {
       if (m === 'GET') return getFeed(url, env, me);
       break;
     case 'map':
-      if (p.length === 1 && m === 'GET') return mapActivity(env, me);
+      if (p.length === 1 && m === 'GET') return mapActivity(req, env, me);
       break;
     case 'drive':
       if (p.length === 1 && m === 'GET') return getDrive(env, me);

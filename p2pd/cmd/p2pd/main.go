@@ -91,7 +91,7 @@ func serve(args []string) error {
 	data := fs.String("data", defaultDataDir(), "state directory")
 	api := fs.String("api", "127.0.0.1:38490", "local control API address (loopback)")
 	listen := fs.String("listen", "0.0.0.0:38491", "peer listen address on the GB network (or direct mode)")
-	lan := fs.String("lan", fmt.Sprintf("0.0.0.0:%d", p2p.DefaultLANPort), "same-network TLS listener; empty disables it")
+	lan := fs.String("lan", fmt.Sprintf(":%d", p2p.DefaultLANPort), "same-network TLS listener; empty disables it")
 	advertise := fs.String("advertise", "", "legacy direct mode: plain TCP on -listen, host others dial")
 	dlDir := fs.String("download-dir", "", "where received files go (default ~/Downloads/GB)")
 	parallel := fs.Int("parallel", 8, "parallel streams per download")

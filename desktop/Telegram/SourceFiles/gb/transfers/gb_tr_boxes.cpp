@@ -71,6 +71,16 @@ void SendInviteToChat(
 		auto message = Api::MessageToSend(Api::SendAction(thread));
 		message.textWithTags = { MessageText(invite, name, size), {} };
 		message.action.clearDraft = false;
+		if (const auto user = thread->owningHistory()->peer->asUser()) {
+			if (const auto offer = ParseInvite(invite)) {
+				Daemon::Instance().trackMapPeer({
+					.account = thread->session().userId().bare,
+					.user = peerToUser(user->id).bare,
+					.inviteId = offer->id,
+					.sending = true,
+				});
+			}
+		}
 		thread->session().api().sendMessage(std::move(message));
 		*sent = true;
 		if (const auto strong = weak.get()) {
@@ -105,7 +115,7 @@ void SendFile(not_null<Window::SessionController*> controller) {
 		return;
 	}
 	const auto &status = daemon.status();
-	if (status.lanAddrs.isEmpty() && status.networkState != u"running"_q) {
+	if (status.lanAddrs.isEmpty() && !status.directInternet) {
 		controller->showToast(u"No transfer route is available. Connect "
 			"to Wi-Fi or Ethernet and try again."_q);
 		return;
@@ -113,7 +123,7 @@ void SendFile(not_null<Window::SessionController*> controller) {
 	if (!status.lanAddrs.isEmpty()
 		&& status.firewall == FirewallState::Missing
 		&& !status.lanFirewallOpen
-		&& status.networkState != u"running"_q) {
+		&& !status.directInternet) {
 		ShowFirewallBox(controller);
 		return;
 	}
@@ -132,10 +142,8 @@ void SendFile(not_null<Window::SessionController*> controller) {
 				if (!strong) {
 					return;
 				}
-				if (Daemon::Instance().status().networkState
-						!= u"running"_q) {
-					strong->showToast(u"Internet transfers are off: the "
-						"receiver must be on the same Wi-Fi or LAN."_q);
+				if (const auto invite = ParseInvite(offer.invite); invite && invite->lanOnly) {
+					strong->showToast(u"This offer works on the same Wi-Fi or LAN."_q);
 				}
 				const auto id = offer.id;
 				SendInviteToChat(
@@ -261,9 +269,7 @@ void ShowFirewallBox(
 		box->addRow(object_ptr<Ui::FlatLabel>(
 			box,
 			u"So that people on the same Wi-Fi can receive files from this "
-				"PC, and so that internet transfers can connect directly "
-				"(fast) instead of through a slow relay, GB's transfer "
-				"engine needs two Windows Firewall rules.\n\nWindows will "
+				"PC, GB's transfer engine needs Windows Firewall access.\n\nWindows will "
 				"ask for administrator permission: click Yes. Explicit "
 				"Block rules need to be reviewed by your administrator."_q,
 			st::boxLabel));

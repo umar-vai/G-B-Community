@@ -1,6 +1,7 @@
 package p2p
 
 import (
+	"context"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -210,5 +211,52 @@ func TestLANInviteUsesBoundFallbackPort(t *testing.T) {
 	view := waitState(t, download, StateCompleted, 10*time.Second)
 	if fileSum(t, view.FinalPath) != sum {
 		t.Fatal("received file differs")
+	}
+}
+
+func TestDirectInternetUsesPinnedTLSAfterLAN(t *testing.T) {
+	base := t.TempDir()
+	sender := newLANNode(t, filepath.Join(base, "sender"), false)
+	defer sender.Close()
+	receiver := newLANNode(t, filepath.Join(base, "receiver"), false)
+	defer receiver.Close()
+	path, _ := randomFile(t, base, 8192)
+	_, token, err := sender.CreateOffer(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invite, err := ParseInvite(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Test the routing logic over loopback. The production parser only
+	// accepts public addresses as internet candidates.
+	invite.WAN = invite.LAN
+	chosen, _, err := receiver.pickRoute(context.Background(), invite)
+	if err != nil || chosen.kind != RouteLAN {
+		t.Fatalf("preferred LAN route: %v, %v", chosen.kind, err)
+	}
+	invite.LAN = nil
+	chosen, manifest, err := receiver.pickRoute(context.Background(), invite)
+	if err != nil || chosen.kind != RouteInternet || manifest.Size != 8192 {
+		t.Fatalf("direct internet fallback: %v, %v, %v", chosen.kind, manifest, err)
+	}
+	invite.Cert = strings.Repeat("00", 32)
+	if _, _, err := receiver.pickRoute(context.Background(), invite); err == nil {
+		t.Fatal("wrong TLS fingerprint accepted on internet path")
+	}
+}
+
+func TestInternetInviteRejectsPrivateEndpoints(t *testing.T) {
+	invite := Invite{V: 2, Cert: strings.Repeat("ab", 32), ID: "offer", Token: "token", Size: 1}
+	for _, bad := range []string{"127.0.0.1:38492", "192.168.0.5:38492", "100.64.0.8:38492", "[::1]:38492", "example.org:38492"} {
+		invite.WAN = []string{bad}
+		if _, err := ParseInvite(invite.Encode()); err == nil {
+			t.Errorf("accepted %q as an internet endpoint", bad)
+		}
+	}
+	invite.WAN = []string{"[2001:4860::1]:38492"}
+	if _, err := ParseInvite(invite.Encode()); err != nil {
+		t.Fatal(err)
 	}
 }

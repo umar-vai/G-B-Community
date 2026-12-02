@@ -7,6 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "gb/map/gb_map_activity.h"
 
 #include "gb/feed/gb_feed_api.h"
+#include "gb/transfers/gb_tr_daemon.h"
+#include "base/unixtime.h"
+#include "main/main_session.h"
 #include "window/window_session_controller.h"
 
 #include <QtCore/QJsonArray>
@@ -31,6 +34,7 @@ constexpr auto kGiveUp = crl::time(60 * 1000);
 	return Place{
 		.point = QPointF(lon.toDouble(), lat.toDouble()),
 		.label = object.value(u"label"_q).toString().left(64),
+		.userId = object.value(u"id"_q).toVariant().toULongLong(),
 		.name = object.value(u"name"_q).toString().left(64),
 	};
 }
@@ -48,6 +52,55 @@ Activity::Activity(not_null<Window::SessionController*> controller)
 			load();
 		}
 	}, _lifetime);
+	Transfers::Daemon::Instance().updates() | rpl::on_next([=] {
+		if (_active) {
+			updateTransfers();
+		}
+	}, _lifetime);
+}
+
+void Activity::updateTransfers() {
+	auto active = std::vector<Transfer>();
+	const auto &daemon = Transfers::Daemon::Instance();
+	if (_home) {
+		for (const auto &peer : daemon.mapPeers()) {
+			if (peer.account != _controller->session().userId().bare) {
+				continue;
+			}
+			const auto place = ranges::find(_people, peer.user, &Place::userId);
+			if (place == end(_people)) {
+				continue;
+			}
+			const auto add = [&](const QString &name, int64 size) {
+				const auto id = peer.inviteId.toULongLong(nullptr, 16);
+				active.push_back({
+					.id = int64(id),
+					.from = peer.sending ? *_home : *place,
+					.to = peer.sending ? *place : *_home,
+					.file = name,
+					.size = size,
+					.date = base::unixtime::now(),
+				});
+			};
+			if (peer.sending) {
+				const auto &rows = daemon.sending();
+				const auto row = ranges::find(rows, peer.inviteId, &Transfers::SendRow::id);
+				if (row != end(rows) && row->speed > 0. && row->served < row->size) {
+					add(row->name, row->size);
+				}
+			} else {
+				const auto &rows = daemon.receiving();
+				const auto row = ranges::find(rows, peer.inviteId, &Transfers::ReceiveRow::inviteId);
+				if (row != end(rows) && row->state == u"running"_q && !row->route.isEmpty()) {
+					add(row->name, row->size);
+				}
+			}
+		}
+	}
+	if (_transfers != active) {
+		_transfers = std::move(active);
+		_updates.fire({});
+	}
 }
 
 void Activity::setActive(bool active) {
@@ -73,23 +126,6 @@ void Activity::load() {
 	api.get(u"/v1/map"_q, crl::guard(this, [=](
 			const QJsonObject &result) {
 		_loading = 0;
-		auto transfers = std::vector<Transfer>();
-		for (const auto value : result.value(u"transfers"_q).toArray()) {
-			const auto object = value.toObject();
-			const auto from = ParsePlace(object.value(u"from"_q));
-			const auto to = ParsePlace(object.value(u"to"_q));
-			if (!from || !to) {
-				continue;
-			}
-			transfers.push_back({
-				.id = object.value(u"id"_q).toVariant().toLongLong(),
-				.from = *from,
-				.to = *to,
-				.file = object.value(u"file"_q).toString().left(200),
-				.size = object.value(u"size"_q).toVariant().toLongLong(),
-				.date = TimeId(object.value(u"created_at"_q).toVariant().toLongLong()),
-			});
-		}
 		auto people = std::vector<Place>();
 		for (const auto value : result.value(u"people"_q).toArray()) {
 			if (const auto place = ParsePlace(value)) {
@@ -97,12 +133,12 @@ void Activity::load() {
 			}
 		}
 		const auto home = ParsePlace(result.value(u"me"_q));
-		if (_transfers != transfers || _people != people || _home != home) {
-			_transfers = std::move(transfers);
+		if (_people != people || _home != home) {
 			_people = std::move(people);
 			_home = home;
 			_updates.fire({});
 		}
+		updateTransfers();
 	}), crl::guard(this, [=](const QString &) {
 		_loading = 0;
 	}));

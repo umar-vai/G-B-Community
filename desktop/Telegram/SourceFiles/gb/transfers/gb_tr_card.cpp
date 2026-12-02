@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "gb/shell/gb_hud.h"
 #include "gb/transfers/gb_tr_daemon.h"
 #include "history/history.h"
+#include "main/main_session.h"
 #include "history/history_item.h"
 #include "history/view/history_view_cursor_state.h"
 #include "history/view/history_view_element.h"
@@ -221,6 +222,14 @@ void ChatOfferCard::activate(ClickContext context) {
 			strong->repaint();
 		}
 	};
+	const auto sender = parent()->data()->from();
+	if (parent()->history()->peer->isUser() && sender->isUser()) {
+		daemon.trackMapPeer({
+			.account = controller->session().userId().bare,
+			.user = peerToUser(sender->id).bare,
+			.inviteId = _invite.id,
+		});
+	}
 	daemon.ensureStarted();
 	daemon.receive(_invite.link, QString(), finish, [=](QString error) {
 		finish();

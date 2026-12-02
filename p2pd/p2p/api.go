@@ -88,13 +88,14 @@ func (n *Node) apiStatus(w http.ResponseWriter, r *http.Request) {
 		network["mode"] = "direct"
 	}
 	out := map[string]any{
-		"peer_addr":    n.PeerAddr(),
-		"lan":          map[string]any{"enabled": n.lanLn != nil, "addrs": n.lanAddrs(), "port": n.lanPort},
-		"network":      network,
-		"download_dir": n.cfg.DownloadDir,
-		"offers":       len(n.offers.list()),
-		"downloads":    len(n.dl.all()),
-		"version":      Version,
+		"direct_internet": len(n.publicAddrs()) > 0,
+		"peer_addr":       n.PeerAddr(),
+		"lan":             map[string]any{"enabled": n.lanLn != nil, "addrs": n.lanAddrs(), "port": n.lanPort},
+		"network":         network,
+		"download_dir":    n.cfg.DownloadDir,
+		"offers":          len(n.offers.list()),
+		"downloads":       len(n.dl.all()),
+		"version":         Version,
 	}
 	writeJSON(w, http.StatusOK, out)
 }

@@ -28,3 +28,12 @@ The next engine project is to document and stabilize the existing Go API and ext
 The Go package tests, go vet and five consecutive race-detector runs passed on Linux with Go 1.27.4. The race detector initially found a shared test delay changed while the chunk handler was reading it; the fixture now uses atomic access. The Windows amd64 engine and its tests cross-compiled; no Windows test binary was executed in that check. The new fallback-port regression uses a real TCP listener, verifies the advertised port in status and invite, and compares the received file to the source hash. Native desktop compilation and two-PC Windows acceptance are still required.
 
 GitHub Actions also passed the engine tests and Go vet on [native Windows and Linux](https://github.com/umar-vai/G-B-Community/actions/runs/46703607822), with the race detector on Linux. The [Windows desktop validation](https://github.com/umar-vai/G-B-Community/actions/runs/46703970260) was dispatched for the same code commit (53acff8). Check that run and attach the two-PC acceptance results before releasing.
+
+
+## Direct Internet and Feed checks for v0.5.0
+
+- On two distinct internet connections, test a directly reachable public IPv6 or IPv4 sender and allow the transfer TCP port in its firewall. Confirm the route is Internet, then compare file hashes. The sender advertises its own public interface addresses. The desktop no longer starts Tailscale, and file data stays on the pinned peer TLS connection. Public-endpoint reachability depends on the sender’s router and firewall. This release candidate has no NAT traversal server or relay.
+- Test a pair with no reachable public endpoint. The application must report a direct connection failure, never send file data through the cloud, and leave LAN transfer available.
+- Scroll with the pointer beside the cards and over the timeline; the scrollbar is hidden and the posts stay centered. In the inline comment preview and the comments box, verify profile photos and navigation to the author.
+- In mini chat, check the author’s avatar and message alignment on the right for outgoing and the left for incoming messages.
+- Verify a typed Jatrabari match within Dhaka, then verify the saved or user-picked pin wins over the viewer-only GeoIP fallback. GeoIP is an approximate city marker. Friend nodes respect each user’s sharing settings. Active file arcs are local to the two participants, depend on visible locations, and disappear when data stops. No raw IP, chat relationship graph or transfer history is displayed by the map.

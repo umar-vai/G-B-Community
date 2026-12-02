@@ -3653,6 +3653,12 @@ void ListWidget::paintEvent(QPaintEvent *e) {
 	}
 }
 
+int ListWidget::userpicLeft(not_null<Element*> view) const {
+	return (_miniChat && view->hasOutLayout())
+		? (view->width() - st::historyPhotoLeft - st::msgPhotoSize)
+		: st::historyPhotoLeft;
+}
+
 void ListWidget::paintUserpics(
 		Painter &p,
 		const Ui::ChatPaintContext &context,
@@ -3676,7 +3682,7 @@ void ListWidget::paintUserpics(
 				p.translate(shift, 0);
 				update(
 					QRect(
-						st::historyPhotoLeft + std::min(shift, 0),
+						userpicLeft(view) + std::min(shift, 0),
 						userpicTop,
 						st::msgPhotoSize + std::abs(shift),
 						st::msgPhotoSize));
@@ -3687,7 +3693,7 @@ void ListWidget::paintUserpics(
 					from,
 					validateVideoUserpic(from),
 					_userpics[from],
-					st::historyPhotoLeft,
+					userpicLeft(view),
 					userpicTop,
 					view->width(),
 					st::msgPhotoSize,
@@ -3696,7 +3702,7 @@ void ListWidget::paintUserpics(
 				if (info->customUserpic.empty()) {
 					info->emptyUserpic.paintCircle(
 						p,
-						st::historyPhotoLeft,
+						userpicLeft(view),
 						userpicTop,
 						view->width(),
 						st::msgPhotoSize);
@@ -3705,7 +3711,7 @@ void ListWidget::paintUserpics(
 					const auto valid = info->paintCustomUserpic(
 						p,
 						userpic,
-						st::historyPhotoLeft,
+						userpicLeft(view),
 						userpicTop,
 						view->width(),
 						st::msgPhotoSize);
@@ -3748,7 +3754,7 @@ ListWidget::VideoUserpic *ListWidget::validateVideoUserpic(
 				if (const auto from = view->data()->displayFrom()) {
 					if (from == peer) {
 						rtlupdate(
-							st::historyPhotoLeft,
+							userpicLeft(view),
 							userpicTop,
 							st::msgPhotoSize,
 							st::msgPhotoSize);
@@ -5776,8 +5782,8 @@ void ListWidget::mouseActionUpdate() {
 			_overItemExact = session().data().message(dragState.itemId);
 			lnkhost = view;
 			if (!dragState.link
-				&& itemPoint.x() >= st::historyPhotoLeft
-				&& itemPoint.x() < st::historyPhotoLeft + st::msgPhotoSize) {
+				&& itemPoint.x() >= userpicLeft(view)
+				&& itemPoint.x() < userpicLeft(view) + st::msgPhotoSize) {
 				if (view->hasFromPhoto()) {
 					enumerateUserpics([&](not_null<Element*> view, int userpicTop) {
 						// stop enumeration if the userpic is below our point
