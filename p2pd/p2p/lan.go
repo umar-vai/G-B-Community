@@ -98,8 +98,8 @@ func fingerprint(der []byte) string {
 // newPinnedClient talks only to a peer whose certificate has fingerprint fp.
 // HTTP/1.1 on purpose: one TCP connection per parallel stream is the fastest
 // way to fill a LAN link, and trailers (the chunk hash) work over it.
-func newPinnedClient(fp string) *http.Client {
-	tlsCfg := &tls.Config{
+func pinnedTLS(fp string) *tls.Config {
+	return &tls.Config{
 		MinVersion:         tls.VersionTLS13,
 		InsecureSkipVerify: true, // replaced by the pin check below
 		VerifyConnection: func(cs tls.ConnectionState) error {
@@ -113,10 +113,13 @@ func newPinnedClient(fp string) *http.Client {
 			return nil
 		},
 	}
+}
+
+func newPinnedClient(fp string) *http.Client {
 	return &http.Client{
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		Transport: &http.Transport{
-			TLSClientConfig:       tlsCfg,
+			TLSClientConfig:       pinnedTLS(fp),
 			DialContext:           (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 			TLSHandshakeTimeout:   5 * time.Second,
 			MaxIdleConnsPerHost:   64,
@@ -219,13 +222,17 @@ func (n *Node) startLAN() error {
 		ln.Close()
 		return err
 	}
-	n.lanLn = tls.NewListener(ln, &tls.Config{
+	n.lanTLS = &tls.Config{
 		MinVersion:   tls.VersionTLS13,
 		Certificates: []tls.Certificate{cert},
-	})
+	}
+	n.lanLn = tls.NewListener(ln, n.lanTLS)
 	n.lanPort = port
 	n.lanFP = fp
-	n.lanSrv = &http.Server{Handler: n.peerHandler(), ReadHeaderTimeout: 30 * time.Second}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /v1/reverse/{nonce}", n.reverseIncoming)
+	mux.Handle("/", n.peerHandler())
+	n.lanSrv = &http.Server{Handler: mux, ReadHeaderTimeout: 30 * time.Second}
 	go n.lanSrv.Serve(n.lanLn)
 	return nil
 }
@@ -287,6 +294,9 @@ func (n *Node) publicAddrs() []string {
 		out = append(out, net.JoinHostPort(ip.String(), strconv.Itoa(n.lanPort)))
 	}
 	sort.Strings(out)
+	if mapped := n.mappedEndpoint(); mapped.IsValid() {
+		out = append([]string{mapped.String()}, out...)
+	}
 	return out[:min(len(out), 8)]
 }
 

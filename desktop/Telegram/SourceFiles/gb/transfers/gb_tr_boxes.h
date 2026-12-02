@@ -6,6 +6,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
+namespace Data {
+class Thread;
+} // namespace Data
+
 namespace Window {
 class SessionController;
 } // namespace Window
@@ -13,6 +17,8 @@ class SessionController;
 namespace GB::Transfers {
 
 struct InviteInfo;
+
+void SendReverseSignal(not_null<Data::Thread*> thread, const QString &signal);
 
 // Pick a file, offer it with p2pd and send the gb:// link to a chat.
 void SendFile(not_null<Window::SessionController*> controller);
@@ -46,6 +52,8 @@ void ShowFirewallBox(
 	not_null<Window::SessionController*> controller,
 	Fn<void()> answered = nullptr,
 	bool direct = false);
+
+void ShowRouterBox(not_null<Window::SessionController*> controller);
 
 // Starts the engine and pops ShowIncomingBox for every new incoming
 // message that carries a gb:// link. Safe to call once per window.

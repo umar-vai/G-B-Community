@@ -54,10 +54,11 @@ type Download struct {
 	cancel    context.CancelFunc
 	pausing   bool
 	deleted   bool
-	committed atomic.Int64 // bytes in verified chunks
-	inflight  atomic.Int64 // bytes received for chunks not yet verified
-	speed     float64      // bytes/s, smoothed
-	route     string       // how the current attempt reaches the sender
+	committed atomic.Int64    // bytes in verified chunks
+	inflight  atomic.Int64    // bytes received for chunks not yet verified
+	speed     float64         // bytes/s, smoothed
+	route     string          // how the current attempt reaches the sender
+	reverse   *reverseAttempt // in-memory ticket prepared after explicit acceptance
 }
 
 type DownloadView struct {
@@ -208,6 +209,10 @@ func (s *downloadStore) all() []*Download {
 // StartDownload accepts an invite. Accepting the same invite twice resumes
 // the existing transfer instead of starting a second copy.
 func (n *Node) StartDownload(invite, dir string) (*Download, error) {
+	return n.startDownload(invite, dir, nil)
+}
+
+func (n *Node) startDownload(invite, dir string, prepare func(*Download)) (*Download, error) {
 	inv, err := ParseInvite(invite)
 	if err != nil {
 		return nil, err
@@ -232,6 +237,9 @@ func (n *Node) StartDownload(invite, dir string) (*Download, error) {
 			continue
 		}
 		if strings.EqualFold(filepath.Clean(d.Dir), filepath.Clean(dir)) {
+			if prepare != nil {
+				prepare(d)
+			}
 			n.Resume(d.ID)
 			return d, nil
 		}
@@ -260,6 +268,9 @@ func (n *Node) StartDownload(invite, dir string) (*Download, error) {
 	}
 	n.dl.add(d)
 	n.dl.save()
+	if prepare != nil {
+		prepare(d)
+	}
 	n.launch(d)
 	return d, nil
 }
@@ -456,7 +467,7 @@ func (n *Node) getManifest(ctx context.Context, rt route, inv Invite) (*Manifest
 	return &m, nil
 }
 
-// pickRoute prefers the same-network path and falls back to the GB network.
+// pickRoute prefers the LAN, then tries a direct internet endpoint.
 func (n *Node) pickRoute(ctx context.Context, inv Invite) (route, *Manifest, error) {
 	rt, m, lanErr := n.probeLAN(ctx, inv)
 	if lanErr == nil {
@@ -474,7 +485,10 @@ func (n *Node) pickRoute(ctx context.Context, inv Invite) (route, *Manifest, err
 		return route{}, nil, fmt.Errorf("the sender is not directly reachable over the internet; the firewall or router may be blocking the connection: %w", err)
 	}
 	if inv.Addr == "" {
-		return route{}, nil, fmt.Errorf("sender not reachable. Keep GB open on the sending PC, connect both PCs to the same Wi-Fi/LAN, and allow GB through the sender's firewall. If the sender changed networks, ask for a fresh offer: %w", lanErr)
+		if inv.Reverse {
+			return route{}, nil, fmt.Errorf("sender has no reachable internet address. Retry in the chat from a PC that can receive a direct internet connection: %w", lanErr)
+		}
+		return route{}, nil, fmt.Errorf("LAN-only offer: the sender has no direct internet endpoint. Use the same Wi-Fi/LAN and ask for a fresh offer if the sender changed networks: %w", lanErr)
 	}
 	rt, err := n.wanRoute(inv)
 	if err != nil {
@@ -508,7 +522,22 @@ func bytesTrim(b []byte) string {
 func (n *Node) fetch(ctx context.Context, d *Download) error {
 	rt, mp, err := n.pickRoute(ctx, d.Invite)
 	if err != nil {
-		return err
+		var pe permanentError
+		if errors.As(err, &pe) || ctx.Err() != nil {
+			return err
+		}
+		d.mu.Lock()
+		pending := d.reverse
+		d.mu.Unlock()
+		if pending == nil || time.Now().Unix() >= pending.ticket.Until {
+			return err
+		}
+		var closeRoute func()
+		rt, mp, closeRoute, err = n.receiveReverse(ctx, d)
+		if err != nil {
+			return err
+		}
+		defer closeRoute()
 	}
 	m := *mp
 	d.mu.Lock()

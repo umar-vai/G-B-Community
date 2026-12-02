@@ -147,6 +147,7 @@ func (n *Node) inviteFor(o *Offer) string {
 	inv.LAN, inv.WAN = n.lanAddrs(), n.publicAddrs()
 	if len(inv.LAN)+len(inv.WAN) > 0 {
 		inv.Cert = n.lanFP
+		inv.Reverse = true
 	}
 	return inv.Encode()
 }

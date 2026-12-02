@@ -35,6 +35,25 @@ namespace {
 // Offers older than this are not popped up again (the sender has most
 // likely moved on); they can still be received from the Transfers page.
 constexpr auto kIncomingMaxAge = TimeId(3 * 24 * 60 * 60);
+constexpr auto kReversePrefix = "https://gnb.abdullahfahad.com/#gb-connect=";
+constexpr auto kReverseText = "Connecting directly for a GB file transfer";
+
+QString ReverseSignal(not_null<HistoryItem*> item) {
+	if (!item->history()->peer->isUser()) {
+		return {};
+	}
+	const auto &original = item->originalText();
+	if (original.text != QString::fromLatin1(kReverseText)) {
+		return {};
+	}
+	const auto prefix = QString::fromLatin1(kReversePrefix);
+	for (const auto &entity : original.entities) {
+		if (entity.type() == EntityType::CustomUrl && entity.data().startsWith(prefix)) {
+			return entity.data().mid(prefix.size());
+		}
+	}
+	return {};
+}
 
 [[nodiscard]] QString MessageText(
 		const QString &invite,
@@ -48,8 +67,8 @@ constexpr auto kIncomingMaxAge = TimeId(3 * 24 * 60 * 60);
 [[nodiscard]] QString RouteHint(const InviteInfo &info) {
 	return info.lanOnly
 		? u"This link works when both PCs are on the same Wi-Fi or LAN."_q
-		: u"Same Wi-Fi goes at full LAN speed; otherwise it goes over the "
-			"internet at the sender's upload speed."_q;
+		: u"GB tries to connect directly. For different networks, at least one "
+			"PC must be reachable from the internet."_q;
 }
 
 base::flat_set<not_null<Main::Session*>> &Watched() {
@@ -58,6 +77,19 @@ base::flat_set<not_null<Main::Session*>> &Watched() {
 }
 
 } // namespace
+
+void SendReverseSignal(not_null<Data::Thread*> thread, const QString &signal) {
+	auto message = Api::MessageToSend(Api::SendAction(
+		thread, Api::SendOptions{ .silent = true }));
+	const auto text = QString::fromLatin1(kReverseText);
+	message.textWithTags = { text, { {
+		.offset = 0,
+		.length = int(text.size()),
+		.id = QString::fromLatin1(kReversePrefix) + signal,
+	} } };
+	message.action.clearDraft = false;
+	thread->session().api().sendMessage(std::move(message));
+}
 
 void SendInviteToChat(
 		not_null<Window::SessionController*> controller,
@@ -119,13 +151,6 @@ void SendFile(not_null<Window::SessionController*> controller) {
 	if (status.lanAddrs.isEmpty() && !status.directInternet) {
 		controller->showToast(u"No transfer route is available. Connect "
 			"to Wi-Fi or Ethernet and try again."_q);
-		return;
-	}
-	if (!status.lanAddrs.isEmpty()
-		&& status.firewall == FirewallState::Missing
-		&& !status.lanFirewallOpen
-		&& !status.directInternet) {
-		ShowFirewallBox(controller);
 		return;
 	}
 	const auto weak = base::make_weak(controller);
@@ -313,6 +338,50 @@ void ShowFirewallBox(
 	}));
 }
 
+void ShowRouterBox(not_null<Window::SessionController*> controller) {
+	const auto weak = base::make_weak(controller);
+	const auto start = [=] {
+		const auto strong = weak.get();
+		auto &daemon = Daemon::Instance();
+		if (!strong || !daemon.status().directFirewallOpen) {
+			return;
+		}
+		strong->showToast(u"Checking your router for a direct connection..."_q);
+		daemon.mapRouter([=] {
+			if (const auto strong = weak.get()) {
+				strong->showToast(u"Router route is open for two hours. Send a new file offer."_q);
+			}
+		}, [=](QString error) {
+			if (const auto strong = weak.get()) {
+				strong->showToast(u"Router could not open a direct route: "_q + error);
+			}
+		});
+	};
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(rpl::single(u"Open a direct route on this router"_q));
+		box->setWidth(st::boxWideWidth);
+		box->addRow(object_ptr<Ui::FlatLabel>(
+			box,
+			u"GB will ask your router to forward one TCP port to this PC for "
+			"two hours. Enable this only on a router you manage. The file "
+			"transfer still requires the invite."_q,
+			st::boxLabel));
+		box->addButton(rpl::single(u"Open route"_q), [=] {
+			box->closeBox();
+			if (const auto strong = weak.get()) {
+				auto &daemon = Daemon::Instance();
+				daemon.checkFirewall();
+				if (daemon.status().directFirewallOpen) {
+					start();
+				} else {
+					ShowFirewallBox(strong, start, true);
+				}
+			}
+		});
+		box->addButton(rpl::single(u"Cancel"_q), [=] { box->closeBox(); });
+	}));
+}
+
 void WatchIncoming(not_null<Window::SessionController*> controller) {
 	if (Daemon::Instance().shouldAskFirewall()) {
 		// Ask before the engine starts listening, so Windows' own
@@ -335,9 +404,14 @@ void WatchIncoming(not_null<Window::SessionController*> controller) {
 	session->data().newItemAdded(
 	) | rpl::filter([](not_null<HistoryItem*> item) {
 		return !item->out()
-			&& item->originalText().text.contains(
-				QString::fromLatin1(kInvitePrefix));
+			&& (item->originalText().text.contains(
+				QString::fromLatin1(kInvitePrefix))
+				|| !ReverseSignal(item).isEmpty());
 	}) | rpl::on_next([=](not_null<HistoryItem*> item) {
+		if (const auto signal = ReverseSignal(item); !signal.isEmpty()) {
+			Daemon::Instance().connectReverse(signal);
+			return;
+		}
 		const auto &text = item->originalText().text;
 		const auto info = ParseInvite(text);
 		if (!info) {

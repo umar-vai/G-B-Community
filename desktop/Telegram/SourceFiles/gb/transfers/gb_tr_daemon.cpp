@@ -127,7 +127,8 @@ std::optional<InviteInfo> ParseInvite(const QString &text) {
 	const auto addr = object.value(u"a"_q).toString();
 	const auto lan = object.value(u"l"_q).toArray();
 	const auto internet = object.value(u"w"_q).toArray();
-	result.lanOnly = addr.isEmpty() && internet.isEmpty();
+	result.reverse = object.value(u"r"_q).toBool();
+	result.lanOnly = !result.reverse && addr.isEmpty() && internet.isEmpty();
 	if (version < 1
 		|| version > 2
 		|| result.id.isEmpty()
@@ -559,6 +560,7 @@ void Daemon::applyStatus(const QByteArray &data) {
 		_status.lanAddrs.push_back(value.toString());
 	}
 	_status.directInternet = object.value(u"direct_internet"_q).toBool();
+	_status.routerMapped = object.value(u"router_mapped"_q).toBool();
 	_status.downloadDir = object.value(u"download_dir"_q).toString();
 }
 
@@ -649,20 +651,31 @@ void Daemon::receive(
 		const QString &link,
 		const QString &dir,
 		Fn<void()> done,
-		Fn<void(QString)> fail) {
+		Fn<void(QString)> fail,
+		Fn<void(QString)> signal) {
 	auto object = QJsonObject{ { u"invite"_q, link } };
+	if (signal) {
+		object.insert(u"reverse"_q, true);
+	}
 	if (!dir.isEmpty()) {
 		object.insert(u"dir"_q, QDir::toNativeSeparators(dir));
 	}
 	const auto body = QJsonDocument(object).toJson(QJsonDocument::Compact);
 	request("POST", u"/api/downloads"_q, body, [=](QByteArray data) {
-		const auto row = ReadReceiveRow(QJsonDocument::fromJson(data).object());
+		const auto object = QJsonDocument::fromJson(data).object();
+		const auto row = ReadReceiveRow(object);
 		if (!row.id.isEmpty()) {
 			const auto found = ranges::find(_receiving, row.id, &ReceiveRow::id);
 			if (found == end(_receiving)) {
 				_receiving.insert(begin(_receiving), row);
 			} else {
 				*found = row;
+			}
+		}
+		if (signal) {
+			const auto payload = object.value(u"reverse_signal"_q).toString();
+			if (!payload.isEmpty()) {
+				signal(payload);
 			}
 		}
 		removePending(link);
@@ -674,6 +687,22 @@ void Daemon::receive(
 		}
 		notify();
 		poll();
+	}, fail);
+}
+
+void Daemon::connectReverse(const QString &signal) {
+	const auto body = QJsonDocument(QJsonObject{
+		{ u"signal"_q, signal },
+	}).toJson(QJsonDocument::Compact);
+	request("POST", u"/api/reverse/connect"_q, body, nullptr, nullptr);
+}
+
+void Daemon::mapRouter(Fn<void()> done, Fn<void(QString)> fail) {
+	request("POST", u"/api/direct/router"_q, {}, [=](QByteArray) {
+		poll();
+		if (done) {
+			done();
+		}
 	}, fail);
 }
 

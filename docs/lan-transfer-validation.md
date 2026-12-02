@@ -37,3 +37,21 @@ GitHub Actions also passed the engine tests and Go vet on [native Windows and Li
 - Scroll with the pointer beside the cards and over the timeline; the scrollbar is hidden and the posts stay centered. In the inline comment preview and the comments box, verify profile photos and navigation to the author.
 - In mini chat, check the author’s avatar and message alignment on the right for outgoing and the left for incoming messages.
 - Verify a typed Jatrabari match within Dhaka, then verify the saved or user-picked pin wins over the viewer-only GeoIP fallback. GeoIP is an approximate city marker. Friend nodes respect each user’s sharing settings. Active file arcs are local to the two participants, depend on visible locations, and disappear when data stops. No raw IP, chat relationship graph or transfer history is displayed by the map.
+
+### v0.5.0 field report, 3 December 2026 (Dhaka)
+
+The chat card arrived and was accepted on two Windows PCs, but both attempts remained at zero bytes. The sender reported no public endpoint and its LAN address was on a different private address range from the receiver. This proves delivery of the offer, while the two PCs' physical network topology and the router or ISP's NAT are unverified. The receiver's public-address indicator cannot make an incoming offer reachable because v0.5.0 only connects from receiver to sender.
+
+Use a fresh, small synthetic offer on one trusted LAN first. If that works, repeat across two independent networks in each direction. Record the route shown on each side and whether a public endpoint was advertised, without recording addresses or tokens. Test a receiver-initiated pull and, if implemented, a sender-initiated connection to a reachable receiver. Any future reverse connection must start after the intended recipient accepts, authenticate both endpoints, preserve file verification and resume, and keep file bytes off relay servers.
+
+### Direct Internet follow-up
+
+Both Windows PCs need the candidate desktop and its bundled transfer engine. Create a fresh offer in a one-to-one chat after upgrading. With the sender on a different network and no public inbound address, use a receiving PC with a reachable public address. Accept from the chat card, approve GB's Private-network firewall rule on the receiving PC when needed, and check that the transfer reports Internet and the output SHA-256 matches. Reverse the roles and repeat with both PCs reachable. Test the case where neither can receive an incoming connection and confirm the app stops waiting for the reverse connection and offers Retry.
+
+The first connection attempt still uses the existing pull route. A fresh, signed reverse request goes only to the sender in the existing chat, after acceptance. The sender can open a direct connection to the receiver, which then pulls the existing authenticated manifest and verified chunks over the same socket. A reverse request expires in 45 seconds. A fresh Retry from the chat creates a new request and can reuse verified chunks. The chat carries connection details only. The file stays between PCs. This route does not traverse all NATs and does not use a relay.
+
+### Both PCs lack a public interface address
+
+For a real Windows test on separate Wi-Fi networks, use a router you administer. On one PC open XFER → … → Open direct route on this router. Confirm the temporary UPnP request and authorize the Windows Private-network rule for the transfer engine when prompted. If the router has public IPv4 and grants the lease, XFER shows a router route. The other PC must still be able to reach it. Create a fresh offer so it includes the mapped port, then Accept from a private chat. Verify the route is Internet and compare file SHA-256. Repeat with the router route on the receiver to exercise the reverse connection.
+
+The router request forwards one TCP port to the existing authenticated transfer listener for two hours. It contacts the default local gateway only and is never automatic. UPnP must support a finite lease. No public endpoint is advertised for a private or shared ISP address. Router-disabled UPnP, upstream NAT and blocked inbound traffic remain possible, and the app uses no relay. The displayed router route is not a remote reachability test.

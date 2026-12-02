@@ -11,8 +11,8 @@ namespace GB {
 // GB's own build number, separate from Telegram's AppVersion. Raise it by
 // one for every build that is published with installer/publish-update.ps1;
 // the in-app updater offers any published build with a higher number.
-inline constexpr auto kVersion = 5;
-inline constexpr auto kVersionString = "0.5.0";
+inline constexpr auto kVersion = 7;
+inline constexpr auto kVersionString = "0.5.2";
 inline constexpr auto kUpdateChannel = "beta";
 
 } // namespace GB

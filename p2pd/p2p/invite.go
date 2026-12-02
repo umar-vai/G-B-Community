@@ -18,15 +18,16 @@ const InvitePrefix = "gb://transfer/"
 // certificate fingerprint: the receiver tries those first (same Wi-Fi, full
 // LAN speed) and falls back to Addr over the GB network.
 type Invite struct {
-	V     int      `json:"v"`
-	Addr  string   `json:"a,omitempty"` // sender's peer server over the GB network (tailnet IP); empty = LAN only
-	WAN   []string `json:"w,omitempty"` // publicly reachable TLS endpoint candidates
-	LAN   []string `json:"l,omitempty"` // sender's LAN host:port list (TLS)
-	Cert  string   `json:"f,omitempty"` // hex SHA-256 of the sender's LAN certificate
-	ID    string   `json:"i"`
-	Token string   `json:"t"`
-	Name  string   `json:"n"`
-	Size  int64    `json:"s"`
+	V       int      `json:"v"`
+	Addr    string   `json:"a,omitempty"` // sender's peer server over the GB network (tailnet IP); empty = LAN only
+	Reverse bool     `json:"r,omitempty"` // sender supports initiating a reverse connection
+	WAN     []string `json:"w,omitempty"` // publicly reachable TLS endpoint candidates
+	LAN     []string `json:"l,omitempty"` // sender's LAN host:port list (TLS)
+	Cert    string   `json:"f,omitempty"` // hex SHA-256 of the sender's LAN certificate
+	ID      string   `json:"i"`
+	Token   string   `json:"t"`
+	Name    string   `json:"n"`
+	Size    int64    `json:"s"`
 }
 
 func (inv Invite) Encode() string {

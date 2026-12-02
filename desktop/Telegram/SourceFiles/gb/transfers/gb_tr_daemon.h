@@ -25,6 +25,7 @@ struct InviteInfo {
 	QString name;
 	int64 size = 0;
 	bool lanOnly = false;
+	bool reverse = false;
 };
 [[nodiscard]] std::optional<InviteInfo> ParseInvite(const QString &text);
 
@@ -88,6 +89,7 @@ struct Status {
 	bool lanFirewallOpen = false;
 	bool directFirewallOpen = false;
 	bool directInternet = false;
+	bool routerMapped = false;
 	QString downloadDir;
 };
 
@@ -146,7 +148,10 @@ public:
 		const QString &link,
 		const QString &dir,
 		Fn<void()> done,
-		Fn<void(QString)> fail);
+		Fn<void(QString)> fail,
+		Fn<void(QString)> signal = nullptr);
+	void connectReverse(const QString &signal);
+	void mapRouter(Fn<void()> done, Fn<void(QString)> fail);
 	void pause(const QString &id);
 	void resume(const QString &id);
 	void remove(const QString &id, bool deleteFile);
