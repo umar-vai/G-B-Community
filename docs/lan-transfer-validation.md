@@ -37,3 +37,9 @@ GitHub Actions also passed the engine tests and Go vet on [native Windows and Li
 - Scroll with the pointer beside the cards and over the timeline; the scrollbar is hidden and the posts stay centered. In the inline comment preview and the comments box, verify profile photos and navigation to the author.
 - In mini chat, check the author’s avatar and message alignment on the right for outgoing and the left for incoming messages.
 - Verify a typed Jatrabari match within Dhaka, then verify the saved or user-picked pin wins over the viewer-only GeoIP fallback. GeoIP is an approximate city marker. Friend nodes respect each user’s sharing settings. Active file arcs are local to the two participants, depend on visible locations, and disappear when data stops. No raw IP, chat relationship graph or transfer history is displayed by the map.
+
+### v0.5.0 field report, 3 December 2026 (Dhaka)
+
+The chat card arrived and was accepted on two Windows PCs, but both attempts remained at zero bytes. The sender reported no public endpoint and its LAN address was on a different private address range from the receiver. This proves delivery of the offer, while the two PCs' physical network topology and the router or ISP's NAT are unverified. The receiver's public-address indicator cannot make an incoming offer reachable because v0.5.0 only connects from receiver to sender.
+
+Use a fresh, small synthetic offer on one trusted LAN first. If that works, repeat across two independent networks in each direction. Record the route shown on each side and whether a public endpoint was advertised, without recording addresses or tokens. Test a receiver-initiated pull and, if implemented, a sender-initiated connection to a reachable receiver. Any future reverse connection must start after the intended recipient accepts, authenticate both endpoints, preserve file verification and resume, and keep file bytes off relay servers.

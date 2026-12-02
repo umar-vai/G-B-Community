@@ -126,7 +126,7 @@ void ChatOfferCard::draw(Painter &p, const HistoryView::PaintContext &) const {
 	const auto row = _out ? nullptr : Daemon::Instance().receiveRow(_invite);
 	const auto ready = row && row->state == u"completed"_q;
 	auto status = _out
-		? u"File offer sent"_q
+		? (_invite.lanOnly ? u"File offer sent · LAN only"_q : u"File offer sent"_q)
 		: u"%1 wants to send you a file"_q.arg(
 			parent()->data()->from()->shortName());
 	if (_accepting) {
@@ -139,12 +139,17 @@ void ChatOfferCard::draw(Painter &p, const HistoryView::PaintContext &) const {
 		} else if (row->state == u"failed"_q) {
 			status = u"Transfer failed. See Transfers for details."_q;
 		} else if (row->state == u"waiting"_q) {
-			status = u"Waiting for the sender. Retrying..."_q;
+			status = _invite.lanOnly
+				? u"LAN only. Sender unreachable."_q
+				: u"Waiting for the sender. Retrying..."_q;
 		} else if (row->state == u"running"_q) {
 			status = u"Receiving · %1%"_q.arg(int(std::clamp(row->progress, 0., 1.) * 100));
 		} else {
 			status = u"Connecting to the sender..."_q;
 		}
+	}
+	if (!row && !_out && !_accepting && _invite.lanOnly) {
+		status = u"Accept on the same Wi-Fi or LAN"_q;
 	}
 	const auto card = QRect(0, 0, width(), height());
 	const auto innerWidth = std::max(0, width() - 2 * kPadding);

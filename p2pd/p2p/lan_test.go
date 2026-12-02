@@ -95,7 +95,7 @@ func TestLANOnlyInvite(t *testing.T) {
 	defer recv.Close()
 	src, sum := randomFile(t, base, 3<<20)
 	_, invite, _ := sender.CreateOffer(src)
-	if inv, _ := ParseInvite(invite); inv.Addr != "" {
+	if inv, err := ParseInvite(invite); err != nil || inv.Addr != "" || len(inv.WAN) != 0 {
 		t.Fatal("no network attached: invite should be LAN only")
 	}
 	d, err := recv.StartDownload(invite, "")
@@ -105,6 +105,20 @@ func TestLANOnlyInvite(t *testing.T) {
 	v := waitState(t, d, StateCompleted, 20*time.Second)
 	if fileSum(t, v.FinalPath) != sum {
 		t.Fatal("received file differs")
+	}
+}
+
+func TestUnreachableLANOnlyOfferExplainsMissingInternetRoute(t *testing.T) {
+	receiver := newLANNode(t, t.TempDir(), false)
+	defer receiver.Close()
+	invite := Invite{
+		Cert: strings.Repeat("01", 32),
+		LAN:  []string{"127.0.0.1:0"},
+		ID:   "offer",
+	}
+	_, _, err := receiver.pickRoute(context.Background(), invite)
+	if err == nil || !strings.HasPrefix(err.Error(), "LAN-only offer:") {
+		t.Fatalf("expected LAN-only reachability error, got %v", err)
 	}
 }
 

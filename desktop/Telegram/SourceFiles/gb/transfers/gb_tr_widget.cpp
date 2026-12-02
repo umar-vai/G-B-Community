@@ -130,9 +130,8 @@ void List::refresh() {
 				circle = Circle::Stop;
 				error = true;
 				status = Join({
-					u"Waiting for the sender"_q,
+					row.error.isEmpty() ? u"Waiting for the sender"_q : row.error,
 					OfTotal(row.received, row.size),
-					row.error,
 				});
 			} else if (row.state == u"paused"_q) {
 				circle = Circle::Start;
@@ -163,6 +162,7 @@ void List::refresh() {
 		}
 	} else {
 		for (const auto &row : daemon.sending()) {
+			const auto offer = ParseInvite(row.invite);
 			_rows.push_back({
 				.kind = Kind::Send,
 				.key = row.id,
@@ -171,7 +171,9 @@ void List::refresh() {
 					FormatSize(row.size),
 					(row.speed > 0.)
 						? (u"Sending "_q + FormatSpeed(row.speed))
-						: u"Shared, waiting for the receiver"_q,
+						: (offer && offer->lanOnly
+							? u"LAN only, waiting for the receiver"_q
+							: u"Shared, waiting for the receiver"_q),
 					(row.served > 0)
 						? (FormatSize(row.served) + u" sent"_q)
 						: QString(),
@@ -654,7 +656,7 @@ void Widget::updateStatus() {
 			: (u"SAME WI-FI: READY "_q
 				+ status.lanAddrs.front().section(':', 0, 0));
 		const auto internet = status.directInternet
-			? u"Direct internet: address available"_q
+			? u"Direct internet: address found, reachability untested"_q
 			: u"Direct internet: no public address"_q;
 		auto firewall = QString();
 		if (status.firewall == FirewallState::Missing) {

@@ -456,7 +456,7 @@ func (n *Node) getManifest(ctx context.Context, rt route, inv Invite) (*Manifest
 	return &m, nil
 }
 
-// pickRoute prefers the same-network path and falls back to the GB network.
+// pickRoute prefers the LAN, then tries a direct internet endpoint.
 func (n *Node) pickRoute(ctx context.Context, inv Invite) (route, *Manifest, error) {
 	rt, m, lanErr := n.probeLAN(ctx, inv)
 	if lanErr == nil {
@@ -474,7 +474,7 @@ func (n *Node) pickRoute(ctx context.Context, inv Invite) (route, *Manifest, err
 		return route{}, nil, fmt.Errorf("the sender is not directly reachable over the internet; the firewall or router may be blocking the connection: %w", err)
 	}
 	if inv.Addr == "" {
-		return route{}, nil, fmt.Errorf("sender not reachable. Keep GB open on the sending PC, connect both PCs to the same Wi-Fi/LAN, and allow GB through the sender's firewall. If the sender changed networks, ask for a fresh offer: %w", lanErr)
+		return route{}, nil, fmt.Errorf("LAN-only offer: the sender has no direct internet endpoint. Use the same Wi-Fi/LAN and ask for a fresh offer if the sender changed networks: %w", lanErr)
 	}
 	rt, err := n.wanRoute(inv)
 	if err != nil {
