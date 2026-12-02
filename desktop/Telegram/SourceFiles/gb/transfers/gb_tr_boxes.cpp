@@ -338,6 +338,50 @@ void ShowFirewallBox(
 	}));
 }
 
+void ShowRouterBox(not_null<Window::SessionController*> controller) {
+	const auto weak = base::make_weak(controller);
+	const auto start = [=] {
+		const auto strong = weak.get();
+		auto &daemon = Daemon::Instance();
+		if (!strong || !daemon.status().directFirewallOpen) {
+			return;
+		}
+		strong->showToast(u"Checking your router for a direct connection..."_q);
+		daemon.mapRouter([=] {
+			if (const auto strong = weak.get()) {
+				strong->showToast(u"Router route is open for two hours. Send a new file offer."_q);
+			}
+		}, [=](QString error) {
+			if (const auto strong = weak.get()) {
+				strong->showToast(u"Router could not open a direct route: "_q + error);
+			}
+		});
+	};
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(rpl::single(u"Open a direct route on this router"_q));
+		box->setWidth(st::boxWideWidth);
+		box->addRow(object_ptr<Ui::FlatLabel>(
+			box,
+			u"GB will ask your router to forward one TCP port to this PC for "
+			"two hours. Enable this only on a router you manage. The file "
+			"transfer still requires the invite."_q,
+			st::boxLabel));
+		box->addButton(rpl::single(u"Open route"_q), [=] {
+			box->closeBox();
+			if (const auto strong = weak.get()) {
+				auto &daemon = Daemon::Instance();
+				daemon.checkFirewall();
+				if (daemon.status().directFirewallOpen) {
+					start();
+				} else {
+					ShowFirewallBox(strong, start, true);
+				}
+			}
+		});
+		box->addButton(rpl::single(u"Cancel"_q), [=] { box->closeBox(); });
+	}));
+}
+
 void WatchIncoming(not_null<Window::SessionController*> controller) {
 	if (Daemon::Instance().shouldAskFirewall()) {
 		// Ask before the engine starts listening, so Windows' own

@@ -89,6 +89,7 @@ struct Status {
 	bool lanFirewallOpen = false;
 	bool directFirewallOpen = false;
 	bool directInternet = false;
+	bool routerMapped = false;
 	QString downloadDir;
 };
 
@@ -150,6 +151,7 @@ public:
 		Fn<void(QString)> fail,
 		Fn<void(QString)> signal = nullptr);
 	void connectReverse(const QString &signal);
+	void mapRouter(Fn<void()> done, Fn<void(QString)> fail);
 	void pause(const QString &id);
 	void resume(const QString &id);
 	void remove(const QString &id, bool deleteFile);

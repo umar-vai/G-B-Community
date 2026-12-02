@@ -44,6 +44,8 @@ type Node struct {
 	offers          *offerStore
 	dl              *downloadStore
 	downloadStartMu sync.Mutex
+	router          atomic.Pointer[routerMapping]
+	routerSetup     sync.Mutex
 
 	wanMu          sync.RWMutex
 	wan            Transport

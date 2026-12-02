@@ -294,6 +294,9 @@ func (n *Node) publicAddrs() []string {
 		out = append(out, net.JoinHostPort(ip.String(), strconv.Itoa(n.lanPort)))
 	}
 	sort.Strings(out)
+	if mapped := n.mappedEndpoint(); mapped.IsValid() {
+		out = append([]string{mapped.String()}, out...)
+	}
 	return out[:min(len(out), 8)]
 }
 

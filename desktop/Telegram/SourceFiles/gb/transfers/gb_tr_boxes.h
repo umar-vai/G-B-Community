@@ -53,6 +53,8 @@ void ShowFirewallBox(
 	Fn<void()> answered = nullptr,
 	bool direct = false);
 
+void ShowRouterBox(not_null<Window::SessionController*> controller);
+
 // Starts the engine and pops ShowIncomingBox for every new incoming
 // message that carries a gb:// link. Safe to call once per window.
 void WatchIncoming(not_null<Window::SessionController*> controller);

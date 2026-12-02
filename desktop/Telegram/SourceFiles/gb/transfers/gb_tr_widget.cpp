@@ -623,6 +623,12 @@ void Widget::showMainMenu() {
 			ShowFirewallBox(controller, nullptr, true);
 		}, &st::menuIconPermissions);
 	}
+	if (daemon.status().engine == EngineState::Running
+		&& !daemon.status().routerMapped) {
+		menu->addAction(u"Open direct route on this router"_q, [=] {
+			ShowRouterBox(controller);
+		}, &st::menuIconPermissions);
+	}
 	menu->addAction(u"Restart transfer engine"_q, [=] {
 		Daemon::Instance().restart();
 	}, &st::menuIconRestore);
@@ -655,7 +661,9 @@ void Widget::updateStatus() {
 			? QString()
 			: (u"SAME WI-FI: READY "_q
 				+ status.lanAddrs.front().section(':', 0, 0));
-		const auto internet = status.directInternet
+		const auto internet = status.routerMapped
+			? u"Direct internet: router route opened"_q
+			: status.directInternet
 			? u"Direct internet: address found, reachability untested"_q
 			: u"Direct internet: no public address"_q;
 		auto firewall = QString();

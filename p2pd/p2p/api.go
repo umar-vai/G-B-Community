@@ -28,6 +28,7 @@ func (n *Node) apiHandler() http.Handler {
 	mux.HandleFunc("GET /api/downloads", n.apiListDownloads)
 	mux.HandleFunc("POST /api/downloads", n.apiStartDownload)
 	mux.HandleFunc("POST /api/reverse/connect", n.apiReverseConnect)
+	mux.HandleFunc("POST /api/direct/router", n.apiMapRouter)
 	mux.HandleFunc("GET /api/downloads/{id}", n.apiGetDownload)
 	mux.HandleFunc("POST /api/downloads/{id}/pause", n.apiPause)
 	mux.HandleFunc("POST /api/downloads/{id}/resume", n.apiResume)
@@ -90,6 +91,7 @@ func (n *Node) apiStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	out := map[string]any{
 		"direct_internet": len(n.publicAddrs()) > 0,
+		"router_mapped":   n.mappedEndpoint().IsValid(),
 		"peer_addr":       n.PeerAddr(),
 		"lan":             map[string]any{"enabled": n.lanLn != nil, "addrs": n.lanAddrs(), "port": n.lanPort},
 		"network":         network,

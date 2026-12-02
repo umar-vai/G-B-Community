@@ -3,6 +3,7 @@ module gb/p2pd
 go 1.27.4
 
 require (
+	github.com/huin/goupnp v1.3.0
 	golang.org/x/net v0.62.0
 	golang.org/x/sys v0.50.0
 	tailscale.com v1.106.1
@@ -23,7 +24,6 @@ require (
 	github.com/google/btree v1.1.3 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/hdevalence/ed25519consensus v0.2.0 // indirect
-	github.com/huin/goupnp v1.3.0 // indirect
 	github.com/jsimonetti/rtnetlink v1.4.2 // indirect
 	github.com/klauspost/compress v1.20.2 // indirect
 	github.com/mdlayher/netlink v1.11.2 // indirect

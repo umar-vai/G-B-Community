@@ -560,6 +560,7 @@ void Daemon::applyStatus(const QByteArray &data) {
 		_status.lanAddrs.push_back(value.toString());
 	}
 	_status.directInternet = object.value(u"direct_internet"_q).toBool();
+	_status.routerMapped = object.value(u"router_mapped"_q).toBool();
 	_status.downloadDir = object.value(u"download_dir"_q).toString();
 }
 
@@ -694,6 +695,15 @@ void Daemon::connectReverse(const QString &signal) {
 		{ u"signal"_q, signal },
 	}).toJson(QJsonDocument::Compact);
 	request("POST", u"/api/reverse/connect"_q, body, nullptr, nullptr);
+}
+
+void Daemon::mapRouter(Fn<void()> done, Fn<void(QString)> fail) {
+	request("POST", u"/api/direct/router"_q, {}, [=](QByteArray) {
+		poll();
+		if (done) {
+			done();
+		}
+	}, fail);
 }
 
 void Daemon::pause(const QString &id) {
