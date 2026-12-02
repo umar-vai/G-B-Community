@@ -44,7 +44,8 @@ void Receive(
 // answered() runs once the box is closed either way.
 void ShowFirewallBox(
 	not_null<Window::SessionController*> controller,
-	Fn<void()> answered = nullptr);
+	Fn<void()> answered = nullptr,
+	bool direct = false);
 
 // Starts the engine and pops ShowIncomingBox for every new incoming
 // message that carries a gb:// link. Safe to call once per window.

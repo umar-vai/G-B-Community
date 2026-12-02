@@ -348,6 +348,7 @@ FirewallState Daemon::checkFirewall() {
 	process.start(engine, {
 		u"firewall"_q,
 		u"check"_q,
+		u"-desktop"_q,
 		u"-lan-port"_q,
 		QString::number(_status.lanPort ? _status.lanPort : kDefaultLanPort),
 	});
@@ -375,6 +376,8 @@ FirewallState Daemon::checkFirewall() {
 	}
 	_status.lanFirewallOpen = object.value(u"tcp_open"_q).toBool()
 		&& object.value(u"blocked"_q).toArray().isEmpty();
+	_status.directFirewallOpen = object.value(u"direct_open"_q).toBool()
+		&& object.value(u"blocked"_q).toArray().isEmpty();
 	_status.firewallProblem = problems.join(u"; "_q);
 	return _status.firewall;
 }
@@ -393,7 +396,7 @@ void Daemon::setFirewallAsked() {
 	}
 }
 
-void Daemon::fixFirewall(Fn<void(bool ok, QString error)> done) {
+void Daemon::fixFirewall(bool direct, Fn<void(bool ok, QString error)> done) {
 	const auto engine = FindEngine();
 	if (engine.isEmpty() || _status.firewall == FirewallState::Fixing) {
 		if (done) {
@@ -420,7 +423,8 @@ void Daemon::fixFirewall(Fn<void(bool ok, QString error)> done) {
 			const auto state = checkFirewall();
 			const auto ok = (status == QProcess::NormalExit)
 				&& (code == 0)
-				&& (state == FirewallState::Ok);
+				&& (state == FirewallState::Ok)
+				&& (!direct || _status.directFirewallOpen);
 			notify();
 			if (done) {
 				done(ok, ok ? QString() : output.section('\n', -1));
@@ -439,12 +443,17 @@ void Daemon::fixFirewall(Fn<void(bool ok, QString error)> done) {
 				done(false, message);
 			}
 		});
-	process->start(engine, {
+	auto args = QStringList{
 		u"firewall"_q,
 		u"add"_q,
+		u"-desktop"_q,
 		u"-lan-port"_q,
 		QString::number(_status.lanPort ? _status.lanPort : kDefaultLanPort),
-	});
+	};
+	if (direct || _status.directFirewallOpen) {
+		args.push_back(u"-direct"_q);
+	}
+	process->start(engine, args);
 }
 
 void Daemon::schedulePoll() {

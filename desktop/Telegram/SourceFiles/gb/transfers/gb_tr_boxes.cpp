@@ -71,11 +71,12 @@ void SendInviteToChat(
 		auto message = Api::MessageToSend(Api::SendAction(thread));
 		message.textWithTags = { MessageText(invite, name, size), {} };
 		message.action.clearDraft = false;
-		if (const auto user = thread->owningHistory()->peer->asUser()) {
+		const auto peer = thread->owningHistory()->peer;
+		if (peer->isUser()) {
 			if (const auto offer = ParseInvite(invite)) {
 				Daemon::Instance().trackMapPeer({
 					.account = thread->session().userId().bare,
-					.user = peerToUser(user->id).bare,
+					.user = peerToUser(peer->id).bare,
 					.inviteId = offer->id,
 					.sending = true,
 				});
@@ -261,17 +262,21 @@ void ShowIncomingBox(
 
 void ShowFirewallBox(
 		not_null<Window::SessionController*> controller,
-		Fn<void()> answered) {
+		Fn<void()> answered,
+		bool direct) {
 	const auto weak = base::make_weak(controller);
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(rpl::single(u"Allow GB in Windows Firewall"_q));
+		box->setTitle(rpl::single(direct
+			? u"Allow direct internet transfers"_q
+			: u"Allow GB in Windows Firewall"_q));
 		box->setWidth(st::boxWideWidth);
 		box->addRow(object_ptr<Ui::FlatLabel>(
 			box,
-			u"So that people on the same Wi-Fi can receive files from this "
-				"PC, GB's transfer engine needs Windows Firewall access.\n\nWindows will "
-				"ask for administrator permission: click Yes. Explicit "
-				"Block rules need to be reviewed by your administrator."_q,
+			direct
+				? u"Allow the GB file-transfer port on trusted Windows Private networks. "
+					"Windows will ask for administrator permission."_q
+				: u"Allow GB to receive direct connections on the same Wi-Fi or LAN. "
+					"Windows will ask for administrator permission."_q,
 			st::boxLabel));
 		const auto done = std::make_shared<bool>(false);
 		const auto finish = [=] {
@@ -287,7 +292,7 @@ void ShowFirewallBox(
 		box->addButton(rpl::single(u"Allow"_q), [=] {
 			*allowing = true;
 			// The engine starts only after the rules are in place.
-			Daemon::Instance().fixFirewall([=](bool ok, QString error) {
+			Daemon::Instance().fixFirewall(direct, [=](bool ok, QString error) {
 				if (const auto strong = weak.get()) {
 					strong->showToast(ok
 						? u"Windows Firewall now allows GB transfers."_q

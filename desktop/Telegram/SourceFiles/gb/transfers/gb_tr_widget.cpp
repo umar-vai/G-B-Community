@@ -616,6 +616,11 @@ void Widget::showMainMenu() {
 			ShowFirewallBox(controller);
 		}, &st::menuIconPermissions);
 	}
+	if (daemon.status().directInternet && !daemon.status().directFirewallOpen) {
+		menu->addAction(u"Allow direct internet in firewall"_q, [=] {
+			ShowFirewallBox(controller, nullptr, true);
+		}, &st::menuIconPermissions);
+	}
 	menu->addAction(u"Restart transfer engine"_q, [=] {
 		Daemon::Instance().restart();
 	}, &st::menuIconRestore);
@@ -653,9 +658,7 @@ void Widget::updateStatus() {
 			: u"Direct internet: no public address"_q;
 		auto firewall = QString();
 		if (status.firewall == FirewallState::Missing) {
-			firewall = needsLanRule
-				? u"Firewall: LAN rule missing or blocked"_q
-				: u"Firewall: internet rule missing"_q;
+			firewall = u"Firewall: LAN rule missing or blocked"_q;
 			showFirewall = true;
 		} else if (status.firewall == FirewallState::Fixing) {
 			firewall = u"Firewall: waiting for permission..."_q;

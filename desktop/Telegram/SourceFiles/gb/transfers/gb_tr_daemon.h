@@ -86,6 +86,7 @@ struct Status {
 	QStringList lanAddrs;
 	int lanPort = 0;
 	bool lanFirewallOpen = false;
+	bool directFirewallOpen = false;
 	bool directInternet = false;
 	QString downloadDir;
 };
@@ -134,7 +135,7 @@ public:
 	[[nodiscard]] bool shouldAskFirewall();
 	void setFirewallAsked();
 	// Runs "p2pd firewall add", which shows Windows' admin (UAC) prompt.
-	void fixFirewall(Fn<void(bool ok, QString error)> done);
+	void fixFirewall(bool direct, Fn<void(bool ok, QString error)> done);
 
 	void createOffer(
 		const QString &path,
