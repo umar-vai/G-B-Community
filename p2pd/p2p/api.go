@@ -27,6 +27,7 @@ func (n *Node) apiHandler() http.Handler {
 	mux.HandleFunc("DELETE /api/offers/{id}", n.apiDeleteOffer)
 	mux.HandleFunc("GET /api/downloads", n.apiListDownloads)
 	mux.HandleFunc("POST /api/downloads", n.apiStartDownload)
+	mux.HandleFunc("POST /api/reverse/connect", n.apiReverseConnect)
 	mux.HandleFunc("GET /api/downloads/{id}", n.apiGetDownload)
 	mux.HandleFunc("POST /api/downloads/{id}/pause", n.apiPause)
 	mux.HandleFunc("POST /api/downloads/{id}/resume", n.apiResume)
@@ -171,19 +172,28 @@ func (n *Node) apiListDownloads(w http.ResponseWriter, r *http.Request) {
 
 func (n *Node) apiStartDownload(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Invite string `json:"invite"`
-		Dir    string `json:"dir"`
+		Invite  string `json:"invite"`
+		Dir     string `json:"dir"`
+		Reverse bool   `json:"reverse"`
 	}
 	if err := decode(r, &req); err != nil || req.Invite == "" {
 		writeJSON(w, http.StatusBadRequest, apiError{"body must be {\"invite\": \"gb://transfer/...\", \"dir\": optional}"})
 		return
 	}
-	d, err := n.StartDownload(req.Invite, req.Dir)
+	var signal string
+	var prepare func(*Download)
+	if req.Reverse {
+		prepare = func(d *Download) { signal = n.prepareReverse(d, n.publicAddrs()) }
+	}
+	d, err := n.startDownload(req.Invite, req.Dir, prepare)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, apiError{err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusCreated, d.view())
+	writeJSON(w, http.StatusCreated, struct {
+		DownloadView
+		ReverseSignal string `json:"reverse_signal,omitempty"`
+	}{d.view(), signal})
 }
 
 func (n *Node) apiGetDownload(w http.ResponseWriter, r *http.Request) {

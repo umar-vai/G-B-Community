@@ -6,6 +6,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
+namespace Data {
+class Thread;
+} // namespace Data
+
 namespace Window {
 class SessionController;
 } // namespace Window
@@ -13,6 +17,8 @@ class SessionController;
 namespace GB::Transfers {
 
 struct InviteInfo;
+
+void SendReverseSignal(not_null<Data::Thread*> thread, const QString &signal);
 
 // Pick a file, offer it with p2pd and send the gb:// link to a chat.
 void SendFile(not_null<Window::SessionController*> controller);

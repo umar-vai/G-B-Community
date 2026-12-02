@@ -25,6 +25,7 @@ struct InviteInfo {
 	QString name;
 	int64 size = 0;
 	bool lanOnly = false;
+	bool reverse = false;
 };
 [[nodiscard]] std::optional<InviteInfo> ParseInvite(const QString &text);
 
@@ -146,7 +147,9 @@ public:
 		const QString &link,
 		const QString &dir,
 		Fn<void()> done,
-		Fn<void(QString)> fail);
+		Fn<void(QString)> fail,
+		Fn<void(QString)> signal = nullptr);
+	void connectReverse(const QString &signal);
 	void pause(const QString &id);
 	void resume(const QString &id);
 	void remove(const QString &id, bool deleteFile);

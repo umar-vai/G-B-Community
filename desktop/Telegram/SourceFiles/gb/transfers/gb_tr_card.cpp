@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "gb/downloader/gb_dl_common.h"
 #include "gb/shell/gb_hud.h"
 #include "gb/transfers/gb_tr_daemon.h"
+#include "gb/transfers/gb_tr_boxes.h"
 #include "history/history.h"
 #include "main/main_session.h"
 #include "history/history_item.h"
@@ -116,7 +117,8 @@ QString ChatOfferCard::actionLabel(const ReceiveRow *row) const {
 		return u"ACCEPT"_q;
 	} else if (row->state == u"completed"_q && !row->finalPath.isEmpty()) {
 		return u"OPEN FILE"_q;
-	} else if (row->state == u"paused"_q || row->state == u"failed"_q) {
+	} else if (row->state == u"paused"_q || row->state == u"failed"_q
+		|| (row->state == u"waiting"_q && _invite.reverse)) {
 		return u"RETRY"_q;
 	}
 	return {};
@@ -212,10 +214,14 @@ void ChatOfferCard::activate(ClickContext context) {
 			} else {
 				controller->showToast(u"The received file is no longer on disk."_q);
 			}
-		} else if (row->state == u"paused"_q || row->state == u"failed"_q) {
-			daemon.resume(row->id);
+			return;
 		}
-		return;
+		if (!_invite.reverse || !parent()->history()->peer->isUser()) {
+			if (row->state == u"paused"_q || row->state == u"failed"_q) {
+				daemon.resume(row->id);
+			}
+			return;
+		}
 	}
 	_accepting = true;
 	repaint();
@@ -235,13 +241,37 @@ void ChatOfferCard::activate(ClickContext context) {
 			.inviteId = _invite.id,
 		});
 	}
-	daemon.ensureStarted();
-	daemon.receive(_invite.link, QString(), finish, [=](QString error) {
-		finish();
-		if (const auto strong = weakController.get()) {
-			strong->showToast(u"Could not receive: "_q + error);
+	const auto history = parent()->history();
+	const auto link = _invite.link;
+	const auto reverse = _invite.reverse && history->peer->isUser();
+	const auto start = [=] {
+		if (!weakController.get()) {
+			finish();
+			return;
 		}
-	});
+		auto &engine = Daemon::Instance();
+		engine.ensureStarted();
+		auto signal = Fn<void(QString)>();
+		if (reverse) {
+			signal = [=](QString text) {
+				if (weakController.get()) {
+					SendReverseSignal(history, text);
+				}
+			};
+		}
+		engine.receive(link, QString(), finish, [=](QString error) {
+			finish();
+			if (const auto strong = weakController.get()) {
+				strong->showToast(u"Could not receive: "_q + error);
+			}
+		}, std::move(signal));
+	};
+	if (reverse && daemon.status().directInternet
+		&& !daemon.status().directFirewallOpen) {
+		ShowFirewallBox(controller, start, true);
+	} else {
+		start();
+	}
 }
 
 } // namespace

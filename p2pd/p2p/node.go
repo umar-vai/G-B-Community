@@ -2,6 +2,7 @@ package p2p
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log"
@@ -44,19 +45,22 @@ type Node struct {
 	dl              *downloadStore
 	downloadStartMu sync.Mutex
 
-	wanMu      sync.RWMutex
-	wan        Transport
-	wanClient  *http.Client
-	peerLn     net.Listener
-	peerSrv    *http.Server
-	peerAddr   string
-	netState   string // "off", "connecting", "needs_login", "running", "failed"
-	netDetail  string // login link or error
-	lanLn      net.Listener
-	lanSrv     *http.Server
-	lanPort    int
-	lanFP      string
-	lanClients sync.Map // fingerprint -> *http.Client
+	wanMu          sync.RWMutex
+	wan            Transport
+	wanClient      *http.Client
+	peerLn         net.Listener
+	peerSrv        *http.Server
+	peerAddr       string
+	netState       string // "off", "connecting", "needs_login", "running", "failed"
+	netDetail      string // login link or error
+	lanLn          net.Listener
+	lanTLS         *tls.Config
+	reversePending sync.Map // nonce to a receiving connection attempt
+	reverseSent    sync.Map // prevents replay of recent signals
+	lanSrv         *http.Server
+	lanPort        int
+	lanFP          string
+	lanClients     sync.Map // fingerprint -> *http.Client
 
 	apiLn      net.Listener
 	apiSrv     *http.Server
