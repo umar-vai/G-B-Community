@@ -725,10 +725,13 @@ public:
 	, _userpic(
 		this,
 		comment.value(u"author"_q).toObject(),
-		st::gbFeedCommentUserpic)
+		st::gbFeedCommentUserpic,
+		&controller->session())
 	, _label(this, st::gbFeedText)
 	, _links(this) {
 		const auto author = comment.value(u"author"_q).toObject();
+		const auto userId = uint64(IdOf(author.value(u"id"_q)));
+		_userpic->setAttribute(Qt::WA_TransparentForMouseEvents);
 		auto text = Ui::Text::Bold(DisplayName(author));
 		const auto body = comment.value(u"text"_q).toString();
 		if (!body.isEmpty()) {
@@ -786,14 +789,20 @@ public:
 		}
 		_links->resize(_links->width(), st::gbFeedSummaryHeight - 6);
 
-		setCursor(style::cur_pointer);
-		events() | rpl::filter([=](not_null<QEvent*> e) {
-			return (e->type() == QEvent::MouseButtonRelease)
-				&& _bubble.contains(
-					static_cast<QMouseEvent*>(e.get())->pos());
-		}) | rpl::on_next([=] {
-			ShowCommentsBox(controller, post);
-		}, lifetime());
+		if (userId) {
+			setCursor(style::cur_pointer);
+			events() | rpl::filter([=](not_null<QEvent*> e) {
+				if (e->type() != QEvent::MouseButtonRelease) {
+					return false;
+				}
+				const auto mouse = static_cast<QMouseEvent*>(e.get());
+				return mouse->button() == Qt::LeftButton
+					&& (_bubble.contains(mouse->pos())
+						|| _userpic->geometry().contains(mouse->pos()));
+			}) | rpl::on_next([=] {
+				ShowProfileBox(controller, userId);
+			}, lifetime());
+		}
 	}
 
 protected:

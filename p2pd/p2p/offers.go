@@ -144,8 +144,9 @@ func (n *Node) CreateOffer(path string) (*Offer, string, error) {
 
 func (n *Node) inviteFor(o *Offer) string {
 	inv := Invite{V: 2, Addr: n.PeerAddr(), ID: o.ID, Token: o.Token, Name: o.Name, Size: o.Size}
-	if lan := n.lanAddrs(); len(lan) > 0 {
-		inv.LAN, inv.Cert = lan, n.lanFP
+	inv.LAN, inv.WAN = n.lanAddrs(), n.publicAddrs()
+	if len(inv.LAN)+len(inv.WAN) > 0 {
+		inv.Cert = n.lanFP
 	}
 	return inv.Encode()
 }
@@ -251,8 +252,8 @@ func (n *Node) handleChunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer f.Close()
-	if n.chunkDelay > 0 { // tests only
-		time.Sleep(n.chunkDelay)
+	if delay := time.Duration(n.chunkDelay.Load()); delay > 0 {
+		time.Sleep(delay)
 	}
 	off := idx * o.ChunkSize
 	length := min(o.ChunkSize, o.Size-off)

@@ -111,6 +111,7 @@ class Element;
 class ElementDelegate {
 public:
 	virtual Context elementContext() = 0;
+	virtual bool elementIsMiniChat() const { return false; } // GB
 	virtual bool elementUnderCursor(not_null<const Element*> view) = 0;
 	virtual SelectionModeResult elementInSelectionMode(
 		const Element *view) = 0;

@@ -113,17 +113,19 @@ func newPinnedClient(fp string) *http.Client {
 			return nil
 		},
 	}
-	return &http.Client{Transport: &http.Transport{
-		TLSClientConfig:       tlsCfg,
-		DialContext:           (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
-		TLSHandshakeTimeout:   5 * time.Second,
-		MaxIdleConnsPerHost:   64,
-		IdleConnTimeout:       90 * time.Second,
-		ResponseHeaderTimeout: 30 * time.Second,
-		DisableCompression:    true,
-		WriteBufferSize:       256 << 10,
-		ReadBufferSize:        256 << 10,
-	}}
+	return &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		Transport: &http.Transport{
+			TLSClientConfig:       tlsCfg,
+			DialContext:           (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+			TLSHandshakeTimeout:   5 * time.Second,
+			MaxIdleConnsPerHost:   64,
+			IdleConnTimeout:       90 * time.Second,
+			ResponseHeaderTimeout: 30 * time.Second,
+			DisableCompression:    true,
+			WriteBufferSize:       256 << 10,
+			ReadBufferSize:        256 << 10,
+		}}
 }
 
 // LANHosts lists this machine's private IPv4 addresses (home/office LANs and
@@ -244,6 +246,50 @@ func (n *Node) lanAddrs() []string {
 	return out
 }
 
+var sharedIPv4 = netip.MustParsePrefix("100.64.0.0/10")
+var globalIPv6 = netip.MustParsePrefix("2000::/3")
+
+func publicEndpoint(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	if ip.Zone() != "" || !ip.IsGlobalUnicast() || ip.IsPrivate() {
+		return false
+	}
+	if ip.Is4() {
+		return !sharedIPv4.Contains(ip)
+	}
+	return globalIPv6.Contains(ip)
+}
+
+func (n *Node) publicAddrs() []string {
+	if n.lanLn == nil {
+		return nil
+	}
+	listener, ok := n.lanLn.Addr().(*net.TCPAddr)
+	if !ok {
+		return nil
+	}
+	var out []string
+	addrs, _ := net.InterfaceAddrs()
+	for _, addr := range addrs {
+		netAddr, ok := addr.(*net.IPNet)
+		if !ok {
+			continue
+		}
+		ip, ok := netip.AddrFromSlice(netAddr.IP)
+		if !ok || !publicEndpoint(ip) {
+			continue
+		}
+		ip = ip.Unmap()
+		if (!listener.IP.IsUnspecified() && !listener.IP.Equal(net.IP(ip.AsSlice()))) ||
+			(listener.IP.To4() != nil && ip.Is6()) {
+			continue
+		}
+		out = append(out, net.JoinHostPort(ip.String(), strconv.Itoa(n.lanPort)))
+	}
+	sort.Strings(out)
+	return out[:min(len(out), 8)]
+}
+
 func (n *Node) pinnedClient(fp string) *http.Client {
 	if c, ok := n.lanClients.Load(fp); ok {
 		return c.(*http.Client)
@@ -255,7 +301,7 @@ func (n *Node) pinnedClient(fp string) *http.Client {
 // Route kinds shown to the user.
 const (
 	RouteLAN      = "lan"      // same Wi-Fi / LAN, direct TLS
-	RouteInternet = "internet" // over the GB network (tailnet), direct or relayed
+	RouteInternet = "internet" // direct TLS, or an explicitly configured legacy CLI transport
 	RouteDirect   = "direct"   // plain TCP to the invite address (tests, legacy)
 )
 
@@ -268,10 +314,14 @@ type route struct {
 // probeLAN tries every LAN address of the invite at once and returns the
 // first one that answers the manifest request as the pinned sender.
 func (n *Node) probeLAN(ctx context.Context, inv Invite) (route, *Manifest, error) {
-	if len(inv.LAN) == 0 || inv.Cert == "" {
-		return route{}, nil, errors.New("invite has no LAN address")
+	return n.probeTLS(ctx, inv, inv.LAN, RouteLAN, 2500*time.Millisecond)
+}
+
+func (n *Node) probeTLS(ctx context.Context, inv Invite, addresses []string, kind string, timeout time.Duration) (route, *Manifest, error) {
+	if len(addresses) == 0 || inv.Cert == "" {
+		return route{}, nil, errors.New("invite has no address for this route")
 	}
-	ctx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	type result struct {
 		r   route
@@ -279,16 +329,16 @@ func (n *Node) probeLAN(ctx context.Context, inv Invite) (route, *Manifest, erro
 		err error
 	}
 	client := n.pinnedClient(inv.Cert)
-	ch := make(chan result, len(inv.LAN))
-	for _, addr := range inv.LAN {
+	ch := make(chan result, len(addresses))
+	for _, addr := range addresses {
 		go func() {
-			r := route{kind: RouteLAN, base: "https://" + addr, client: client}
+			r := route{kind: kind, base: "https://" + addr, client: client}
 			m, err := n.getManifest(ctx, r, inv)
 			ch <- result{r, m, err}
 		}()
 	}
 	var firstErr error
-	for range inv.LAN {
+	for range addresses {
 		res := <-ch
 		if res.err == nil {
 			return res.r, res.m, nil

@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "gb/downloader/gb_dl_settings.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QCryptographicHash>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -27,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace GB::Transfers {
 namespace {
 
+constexpr auto kDefaultLanPort = 38492;
 constexpr auto kFastPoll = 1000;
 constexpr auto kSlowPoll = 4000;
 constexpr auto kConnectAttempts = 60;
@@ -124,13 +126,14 @@ std::optional<InviteInfo> ParseInvite(const QString &text) {
 	};
 	const auto addr = object.value(u"a"_q).toString();
 	const auto lan = object.value(u"l"_q).toArray();
-	result.lanOnly = addr.isEmpty();
+	const auto internet = object.value(u"w"_q).toArray();
+	result.lanOnly = addr.isEmpty() && internet.isEmpty();
 	if (version < 1
 		|| version > 2
 		|| result.id.isEmpty()
 		|| result.token.isEmpty()
 		|| result.size < 0
-		|| (addr.isEmpty() && lan.isEmpty())) {
+		|| (result.lanOnly && lan.isEmpty())) {
 		return std::nullopt;
 	}
 	if (result.name.isEmpty()) {
@@ -174,6 +177,19 @@ Daemon::Daemon()
 
 Daemon::~Daemon() {
 	stop();
+}
+
+void Daemon::trackMapPeer(MapPeer peer) {
+	const auto same = [&](const MapPeer &other) {
+		return other.account == peer.account
+			&& other.inviteId == peer.inviteId
+			&& other.sending == peer.sending;
+	};
+	_mapPeers.erase(ranges::remove_if(_mapPeers, same), end(_mapPeers));
+	if (_mapPeers.size() == 128) {
+		_mapPeers.erase(begin(_mapPeers));
+	}
+	_mapPeers.push_back(std::move(peer));
 }
 
 void Daemon::ensureStarted() {
@@ -227,20 +243,8 @@ void Daemon::startProcess() {
 		u"-download-dir"_q, downloads,
 		u"-api"_q, u"127.0.0.1:0"_q,
 	};
-	if (_internet) {
-		// -v logs magicsock/disco details (endpoints, pings, direct or
-		// relay) to p2pd.log, needed to debug paths during testing.
-		args.push_back(u"-tailscale"_q);
-		args.push_back(u"-v"_q);
-	}
 	checkFirewall();
 	_process = new QProcess();
-	if (_internet && !_joinKey.isEmpty()) {
-		// Through the environment, so the key is not in the command line.
-		auto env = QProcessEnvironment::systemEnvironment();
-		env.insert(u"TS_AUTHKEY"_q, _joinKey);
-		_process->setProcessEnvironment(env);
-	}
 	_process->setProcessChannelMode(QProcess::MergedChannels);
 	_process->setStandardOutputFile(data + u"/p2pd.log"_q);
 	const auto process = _process;
@@ -331,29 +335,6 @@ void Daemon::setWatching(bool watching) {
 	}
 }
 
-void Daemon::setInternetEnabled(bool enabled) {
-	if (_internet == enabled) {
-		return;
-	}
-	_internet = enabled;
-	saveSettings();
-	if (_started) {
-		restart();
-	}
-}
-
-void Daemon::setJoinKey(const QString &key) {
-	const auto trimmed = key.trimmed();
-	if (_joinKey == trimmed) {
-		return;
-	}
-	_joinKey = trimmed;
-	saveSettings();
-	if (_started && _internet) {
-		restart();
-	}
-}
-
 FirewallState Daemon::checkFirewall() {
 	if (_status.firewall == FirewallState::Fixing) {
 		return _status.firewall;
@@ -364,7 +345,13 @@ FirewallState Daemon::checkFirewall() {
 	}
 	auto process = QProcess();
 	process.setProcessChannelMode(QProcess::MergedChannels);
-	process.start(engine, { u"firewall"_q, u"check"_q });
+	process.start(engine, {
+		u"firewall"_q,
+		u"check"_q,
+		u"-desktop"_q,
+		u"-lan-port"_q,
+		QString::number(_status.lanPort ? _status.lanPort : kDefaultLanPort),
+	});
 	if (!process.waitForFinished(5000)) {
 		process.kill();
 		process.waitForFinished(1000);
@@ -387,6 +374,10 @@ FirewallState Daemon::checkFirewall() {
 		// An older p2pd without the "firewall" command.
 		_status.firewall = FirewallState::Unknown;
 	}
+	_status.lanFirewallOpen = object.value(u"tcp_open"_q).toBool()
+		&& object.value(u"blocked"_q).toArray().isEmpty();
+	_status.directFirewallOpen = object.value(u"direct_open"_q).toBool()
+		&& object.value(u"blocked"_q).toArray().isEmpty();
 	_status.firewallProblem = problems.join(u"; "_q);
 	return _status.firewall;
 }
@@ -405,7 +396,7 @@ void Daemon::setFirewallAsked() {
 	}
 }
 
-void Daemon::fixFirewall(Fn<void(bool ok, QString error)> done) {
+void Daemon::fixFirewall(bool direct, Fn<void(bool ok, QString error)> done) {
 	const auto engine = FindEngine();
 	if (engine.isEmpty() || _status.firewall == FirewallState::Fixing) {
 		if (done) {
@@ -432,13 +423,37 @@ void Daemon::fixFirewall(Fn<void(bool ok, QString error)> done) {
 			const auto state = checkFirewall();
 			const auto ok = (status == QProcess::NormalExit)
 				&& (code == 0)
-				&& (state == FirewallState::Ok);
+				&& (state == FirewallState::Ok)
+				&& (!direct || _status.directFirewallOpen);
 			notify();
 			if (done) {
 				done(ok, ok ? QString() : output.section('\n', -1));
 			}
 		});
-	process->start(engine, { u"firewall"_q, u"add"_q });
+	QObject::connect(process, &QProcess::errorOccurred, this,
+		[=](QProcess::ProcessError error) {
+			if (error != QProcess::FailedToStart) {
+				return;
+			}
+			const auto message = process->errorString();
+			process->deleteLater();
+			_status.firewall = FirewallState::Unknown;
+			notify();
+			if (done) {
+				done(false, message);
+			}
+		});
+	auto args = QStringList{
+		u"firewall"_q,
+		u"add"_q,
+		u"-desktop"_q,
+		u"-lan-port"_q,
+		QString::number(_status.lanPort ? _status.lanPort : kDefaultLanPort),
+	};
+	if (direct || _status.directFirewallOpen) {
+		args.push_back(u"-direct"_q);
+	}
+	process->start(engine, args);
 }
 
 void Daemon::schedulePoll() {
@@ -448,14 +463,16 @@ void Daemon::schedulePoll() {
 		return row.speed > 0.;
 	});
 	const auto fast = _watching > 0
-		|| active
-		|| _status.networkState == u"connecting"_q
-		|| _status.networkState == u"needs_login"_q;
+		|| active;
 	_timer->start(fast ? kFastPoll : kSlowPoll);
 }
 
 void Daemon::poll() {
 	if (_addr.isEmpty()) {
+		return;
+	}
+	if (_polling) {
+		_pollAgain = true;
 		return;
 	}
 	_timer->stop();
@@ -465,7 +482,11 @@ void Daemon::poll() {
 		if (--*remaining == 0) {
 			_polling = false;
 			notify();
-			schedulePoll();
+			if (base::take(_pollAgain)) {
+				poll();
+			} else {
+				schedulePoll();
+			}
 		}
 	};
 	const auto failed = [=](QString) { finished(); };
@@ -527,37 +548,47 @@ void Daemon::request(
 void Daemon::applyStatus(const QByteArray &data) {
 	const auto object = QJsonDocument::fromJson(data).object();
 	_status.engine = EngineState::Running;
+	const auto lan = object.value(u"lan"_q).toObject();
+	const auto lanPort = lan.value(u"port"_q).toInt();
+	if (_status.lanPort != lanPort) {
+		_status.lanPort = lanPort;
+		checkFirewall();
+	}
 	_status.lanAddrs.clear();
-	for (const auto value : object.value(u"lan"_q).toObject().value(
-			u"addrs"_q).toArray()) {
+	for (const auto value : lan.value(u"addrs"_q).toArray()) {
 		_status.lanAddrs.push_back(value.toString());
 	}
-	const auto network = object.value(u"network"_q).toObject();
-	_status.networkState = network.value(u"state"_q).toString();
-	_status.loginUrl = network.value(u"login_url"_q).toString();
-	_status.networkError = network.value(u"error"_q).toString();
+	_status.directInternet = object.value(u"direct_internet"_q).toBool();
 	_status.downloadDir = object.value(u"download_dir"_q).toString();
 }
+
+namespace {
+
+[[nodiscard]] ReceiveRow ReadReceiveRow(const QJsonObject &o) {
+	return {
+		.id = o.value(u"id"_q).toString(),
+		.name = o.value(u"name"_q).toString(),
+		.state = o.value(u"state"_q).toString(),
+		.error = o.value(u"error"_q).toString(),
+		.route = o.value(u"route"_q).toString(),
+		.dir = o.value(u"dir"_q).toString(),
+		.finalPath = o.value(u"final_path"_q).toString(),
+		.inviteId = o.value(u"invite_id"_q).toString(),
+		.inviteTokenHash = o.value(u"invite_token_hash"_q).toString(),
+		.size = int64(o.value(u"size"_q).toDouble()),
+		.received = int64(o.value(u"received"_q).toDouble()),
+		.progress = o.value(u"progress"_q).toDouble(),
+		.speed = o.value(u"speed"_q).toDouble(),
+		.eta = o.value(u"eta_seconds"_q).toDouble(),
+	};
+}
+
+} // namespace
 
 void Daemon::applyReceiving(const QByteArray &data) {
 	_receiving.clear();
 	for (const auto value : QJsonDocument::fromJson(data).array()) {
-		const auto o = value.toObject();
-		_receiving.push_back({
-			.id = o.value(u"id"_q).toString(),
-			.name = o.value(u"name"_q).toString(),
-			.state = o.value(u"state"_q).toString(),
-			.error = o.value(u"error"_q).toString(),
-			.route = o.value(u"route"_q).toString(),
-			.dir = o.value(u"dir"_q).toString(),
-			.finalPath = o.value(u"final_path"_q).toString(),
-			.inviteId = o.value(u"invite_id"_q).toString(),
-			.size = int64(o.value(u"size"_q).toDouble()),
-			.received = int64(o.value(u"received"_q).toDouble()),
-			.progress = o.value(u"progress"_q).toDouble(),
-			.speed = o.value(u"speed"_q).toDouble(),
-			.eta = o.value(u"eta_seconds"_q).toDouble(),
-		});
+		_receiving.push_back(ReadReceiveRow(value.toObject()));
 	}
 }
 
@@ -624,7 +655,16 @@ void Daemon::receive(
 		object.insert(u"dir"_q, QDir::toNativeSeparators(dir));
 	}
 	const auto body = QJsonDocument(object).toJson(QJsonDocument::Compact);
-	request("POST", u"/api/downloads"_q, body, [=](QByteArray) {
+	request("POST", u"/api/downloads"_q, body, [=](QByteArray data) {
+		const auto row = ReadReceiveRow(QJsonDocument::fromJson(data).object());
+		if (!row.id.isEmpty()) {
+			const auto found = ranges::find(_receiving, row.id, &ReceiveRow::id);
+			if (found == end(_receiving)) {
+				_receiving.insert(begin(_receiving), row);
+			} else {
+				*found = row;
+			}
+		}
 		removePending(link);
 		if (const auto info = ParseInvite(link)) {
 			markHandled(*info);
@@ -632,6 +672,7 @@ void Daemon::receive(
 		if (done) {
 			done();
 		}
+		notify();
 		poll();
 	}, fail);
 }
@@ -699,9 +740,16 @@ void Daemon::removePending(const QString &link) {
 }
 
 bool Daemon::isReceiving(const InviteInfo &info) const {
-	return ranges::any_of(_receiving, [&](const ReceiveRow &row) {
-		return row.inviteId == info.id;
+	return receiveRow(info) != nullptr;
+}
+
+const ReceiveRow *Daemon::receiveRow(const InviteInfo &info) const {
+	const auto tokenHash = QString::fromLatin1(QCryptographicHash::hash(
+		info.token.toUtf8(), QCryptographicHash::Sha256).toHex());
+	const auto i = ranges::find_if(_receiving, [&](const ReceiveRow &row) {
+		return row.inviteId == info.id && row.inviteTokenHash == tokenHash;
 	});
+	return (i == end(_receiving)) ? nullptr : &*i;
 }
 
 void Daemon::loadSettings() {
@@ -710,8 +758,6 @@ void Daemon::loadSettings() {
 		return;
 	}
 	const auto object = QJsonDocument::fromJson(file.readAll()).object();
-	_internet = object.value(u"internet"_q).toBool();
-	_joinKey = object.value(u"join_key"_q).toString();
 	_firewallAsked = object.value(u"firewall_asked"_q).toBool();
 	for (const auto value : object.value(u"handled"_q).toArray()) {
 		_handled.push_back(value.toString());
@@ -743,14 +789,10 @@ void Daemon::saveSettings() {
 		});
 	}
 	auto object = QJsonObject{
-		{ u"internet"_q, _internet },
 		{ u"firewall_asked"_q, _firewallAsked },
 		{ u"handled"_q, handled },
 		{ u"pending"_q, pending },
 	};
-	if (!_joinKey.isEmpty()) {
-		object.insert(u"join_key"_q, _joinKey);
-	}
 	auto file = QFile(SettingsPath());
 	if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
 		file.write(QJsonDocument(object).toJson());

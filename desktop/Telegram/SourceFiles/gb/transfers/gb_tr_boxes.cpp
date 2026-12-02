@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "data/data_thread.h"
 #include "gb/downloader/gb_dl_common.h"
+#include "gb/transfers/gb_tr_card.h"
 #include "gb/transfers/gb_tr_daemon.h"
 #include "history/history.h"
 #include "history/history_item.h"
@@ -70,10 +71,21 @@ void SendInviteToChat(
 		auto message = Api::MessageToSend(Api::SendAction(thread));
 		message.textWithTags = { MessageText(invite, name, size), {} };
 		message.action.clearDraft = false;
+		const auto peer = thread->owningHistory()->peer;
+		if (peer->isUser()) {
+			if (const auto offer = ParseInvite(invite)) {
+				Daemon::Instance().trackMapPeer({
+					.account = thread->session().userId().bare,
+					.user = peerToUser(peer->id).bare,
+					.inviteId = offer->id,
+					.sending = true,
+				});
+			}
+		}
 		thread->session().api().sendMessage(std::move(message));
 		*sent = true;
 		if (const auto strong = weak.get()) {
-			strong->showToast(u"Link sent. Keep GB running on this PC until "
+			strong->showToast(u"File offer sent. Keep GB running on this PC until "
 				"the transfer finishes."_q);
 		}
 		return true;
@@ -103,6 +115,19 @@ void SendFile(not_null<Window::SessionController*> controller) {
 			: daemon.status().engineError);
 		return;
 	}
+	const auto &status = daemon.status();
+	if (status.lanAddrs.isEmpty() && !status.directInternet) {
+		controller->showToast(u"No transfer route is available. Connect "
+			"to Wi-Fi or Ethernet and try again."_q);
+		return;
+	}
+	if (!status.lanAddrs.isEmpty()
+		&& status.firewall == FirewallState::Missing
+		&& !status.lanFirewallOpen
+		&& !status.directInternet) {
+		ShowFirewallBox(controller);
+		return;
+	}
 	const auto weak = base::make_weak(controller);
 	FileDialog::GetOpenPath(
 		QPointer<QWidget>(controller->widget().get()),
@@ -118,10 +143,8 @@ void SendFile(not_null<Window::SessionController*> controller) {
 				if (!strong) {
 					return;
 				}
-				if (Daemon::Instance().status().networkState
-						!= u"running"_q) {
-					strong->showToast(u"Internet transfers are off: the "
-						"receiver must be on the same Wi-Fi or LAN."_q);
+				if (const auto invite = ParseInvite(offer.invite); invite && invite->lanOnly) {
+					strong->showToast(u"This offer works on the same Wi-Fi or LAN."_q);
 				}
 				const auto id = offer.id;
 				SendInviteToChat(
@@ -239,18 +262,21 @@ void ShowIncomingBox(
 
 void ShowFirewallBox(
 		not_null<Window::SessionController*> controller,
-		Fn<void()> answered) {
+		Fn<void()> answered,
+		bool direct) {
 	const auto weak = base::make_weak(controller);
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(rpl::single(u"Allow GB in Windows Firewall"_q));
+		box->setTitle(rpl::single(direct
+			? u"Allow direct internet transfers"_q
+			: u"Allow GB in Windows Firewall"_q));
 		box->setWidth(st::boxWideWidth);
 		box->addRow(object_ptr<Ui::FlatLabel>(
 			box,
-			u"So that people on the same Wi-Fi can receive files from this "
-				"PC, and so that internet transfers can connect directly "
-				"(fast) instead of through a slow relay, GB's transfer "
-				"engine needs two Windows Firewall rules.\n\nWindows will "
-				"ask for administrator permission: click Yes."_q,
+			direct
+				? u"Allow the GB file-transfer port on trusted Windows Private networks. "
+					"Windows will ask for administrator permission."_q
+				: u"Allow GB to receive direct connections on the same Wi-Fi or LAN. "
+					"Windows will ask for administrator permission."_q,
 			st::boxLabel));
 		const auto done = std::make_shared<bool>(false);
 		const auto finish = [=] {
@@ -266,7 +292,7 @@ void ShowFirewallBox(
 		box->addButton(rpl::single(u"Allow"_q), [=] {
 			*allowing = true;
 			// The engine starts only after the rules are in place.
-			Daemon::Instance().fixFirewall([=](bool ok, QString error) {
+			Daemon::Instance().fixFirewall(direct, [=](bool ok, QString error) {
 				if (const auto strong = weak.get()) {
 					strong->showToast(ok
 						? u"Windows Firewall now allows GB transfers."_q
@@ -312,7 +338,8 @@ void WatchIncoming(not_null<Window::SessionController*> controller) {
 			&& item->originalText().text.contains(
 				QString::fromLatin1(kInvitePrefix));
 	}) | rpl::on_next([=](not_null<HistoryItem*> item) {
-		const auto info = ParseInvite(item->originalText().text);
+		const auto &text = item->originalText().text;
+		const auto info = ParseInvite(text);
 		if (!info) {
 			return;
 		}
@@ -322,7 +349,8 @@ void WatchIncoming(not_null<Window::SessionController*> controller) {
 		}
 		const auto from = item->from()->name();
 		const auto date = item->date();
-		if (base::unixtime::now() - date > kIncomingMaxAge) {
+		if (IsChatOffer(text)
+			|| base::unixtime::now() - date > kIncomingMaxAge) {
 			daemon.addPending(info->link, from, date);
 			daemon.markHandled(*info);
 			return;

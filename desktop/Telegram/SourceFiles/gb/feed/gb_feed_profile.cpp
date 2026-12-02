@@ -1466,6 +1466,10 @@ void ProfileWidget::showLocationBox() {
 			const auto menu = Ui::CreateChild<Ui::PopupMenu>(box, st::popupMenuWithIcons);
 			menu->deleteOnHide(true);
 			for (const auto &match : matches) {
+				const auto division = selectedDivision();
+				if (!division.isEmpty() && DivisionAt(match.point) != division) {
+					continue;
+				}
 				menu->addAction(u"%1 · %2"_q.arg(
 					match.label,
 					DivisionTitle(DivisionAt(match.point))),

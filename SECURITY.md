@@ -4,7 +4,7 @@ G&B Community is independently maintained and includes a Windows desktop client,
 
 ## Reporting
 
-Use [private vulnerability reporting](https://github.com/umar-vai/G-B-Community/security) if enabled. Otherwise contact [@umar-vai](https://github.com/umar-vai) through an available private contact method on the profile and request a secure reporting channel. Do not put exploitable details, cookies, tokens, private messages, account IDs or personal data in public issues.
+Use [Report a vulnerability](https://github.com/umar-vai/G-B-Community/security/advisories/new) to send a report privately. If you cannot access that form, contact [@umar-vai](https://github.com/umar-vai) through an available private contact method on the profile and request a secure reporting channel. Do not put exploitable details, cookies, tokens, private messages, account IDs or personal data in public issues.
 
 Include the affected version/commit, operating system, minimal synthetic reproduction and impact. Test only authorized systems and data. For upstream-only Telegram Desktop or Web A vulnerabilities, follow the respective upstream security reporting policy.
 

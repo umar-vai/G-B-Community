@@ -48,14 +48,14 @@ enum class Panel : uchar {
 	Transfers,
 };
 
-[[nodiscard]] Panel CurrentPanel(not_null<Window::SessionController*> controller);
+[[nodiscard]] Panel CurrentPanel(not_null<const Window::SessionController*> controller);
 [[nodiscard]] rpl::producer<Panel> PanelValue(
 	not_null<Window::SessionController*> controller);
 void ShowPanel(not_null<Window::SessionController*> controller, Panel panel);
 
 // HOME, FEED and XFER use the whole main area: no chat list beside them.
 [[nodiscard]] bool HideChatsColumn(
-	not_null<Window::SessionController*> controller);
+	not_null<const Window::SessionController*> controller);
 
 struct FeedViewState {
 	rpl::variable<int> tab = 0;

@@ -562,6 +562,10 @@ ChatWidget::ChatWidget(
 		this,
 		&controller->session(),
 		static_cast<ListDelegate*>(this)));
+	if (_embedded) { // GB: the mini chat uses opposing bubble alignment.
+		_inner->setMiniChat();
+		_inner->overrideChatMode(ElementChatMode::Default);
+	}
 	_inner->lower();
 	_topControls = std::make_unique<TopControls>(
 		this,

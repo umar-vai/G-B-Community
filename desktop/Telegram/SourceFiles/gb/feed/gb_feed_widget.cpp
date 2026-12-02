@@ -236,7 +236,7 @@ Widget::Widget(
 : RpWidget(parent)
 , _controller(controller)
 , _view(FeedState(controller))
-, _scroll(this)
+, _scroll(this, st::gbFeedScroll)
 , _signInAbout(
 	this,
 	u"The Feed is GB's social network: ask for files you need, share "
@@ -319,6 +319,7 @@ void Widget::updateSignedIn() {
 		showTab(_view->tab.current());
 	} else {
 		_list = nullptr;
+		_stage = nullptr;
 		_scroll->setOwnedWidget(object_ptr<Ui::RpWidget>(this));
 	}
 	resizeEvent(nullptr);
@@ -330,11 +331,12 @@ void Widget::showTab(int index) {
 	}
 	_tab = index;
 	const auto &tab = Tabs()[index];
-	_list = _scroll->setOwnedWidget(object_ptr<PostList>(
-		this,
-		_controller,
-		tab.path,
-		tab.empty));
+	_stage = _scroll->setOwnedWidget(object_ptr<Ui::RpWidget>(this));
+	_list = Ui::CreateChild<PostList>(_stage.data(), _controller, tab.path, tab.empty);
+	_list->show();
+	_list->heightValue() | rpl::on_next([=](int height) {
+		_stage->resize(_stage->width(), height);
+	}, _list->lifetime());
 	auto top = object_ptr<Ui::VerticalLayout>(_list.data());
 	top->add(object_ptr<UploadsBar>(top.data()));
 	top->add(object_ptr<PeopleStrip>(top.data(), _controller));
@@ -434,9 +436,11 @@ void Widget::resizeEvent(QResizeEvent *e) {
 		return;
 	}
 	const auto top = padding.top();
-	_scroll->setGeometry(left, top, contentWidth, std::max(height() - top, 0));
-	if (_list) {
+	_scroll->setGeometry(0, top, width(), std::max(height() - top, 0));
+	if (_list && _stage) {
+		_list->moveToLeft(left, 0, width());
 		_list->resizeToWidth(contentWidth);
+		_stage->resize(width(), _list->height());
 	}
 }
 

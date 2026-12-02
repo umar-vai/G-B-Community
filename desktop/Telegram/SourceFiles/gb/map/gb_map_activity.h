@@ -20,6 +20,7 @@ namespace GB::Map {
 struct Place {
 	QPointF point; // lon, lat
 	QString label; // area or division
+	uint64 userId = 0;
 	QString name; // empty when this person keeps it private
 
 	friend inline bool operator==(const Place &, const Place &) = default;
@@ -60,6 +61,7 @@ public:
 
 private:
 	void load();
+	void updateTransfers();
 
 	const not_null<Window::SessionController*> _controller;
 	std::vector<Transfer> _transfers;

@@ -151,7 +151,7 @@ QRect Frame::layout(QRect rect, int railWidth) {
 
 	const auto top = rect.y() + headerHeight;
 	const auto middle = rect.height() - headerHeight - statusHeight;
-	const auto showIntel = (RightSkip(rect.width()) > 0);
+	const auto showIntel = (RightSkip(_controller, rect.width()) > 0);
 	const auto intelWidth = st::gbShellIntelWidth;
 	_intelBg->setVisible(showIntel);
 	auto main = QRect(
@@ -209,7 +209,10 @@ void ShowPanelSection(
 	if (section == Section::None) {
 		// CHATS: the chat list plus the open chat, or an empty main column.
 		if (!controller->activeChatCurrent()) {
-			controller->clearSectionStack();
+			controller->clearSectionStack(Window::SectionShow(
+				Window::SectionShow::Way::ClearStack,
+				anim::type::instant,
+				anim::activation::background));
 		}
 		return;
 	}
@@ -256,8 +259,11 @@ void OpenMiniChat(
 	frame->layoutAgain();
 }
 
-int RightSkip(int bodyWidth) {
-	return (bodyWidth >= st::gbShellIntelMinWindow)
+int RightSkip(
+		not_null<const Window::SessionController*> controller,
+		int bodyWidth) {
+	return (CurrentPanel(controller) == Panel::Feed
+		&& bodyWidth >= st::gbShellIntelMinWindow)
 		? (st::gbShellGap + st::gbShellIntelWidth + st::gbShellPadRight)
 		: 0;
 }
@@ -269,6 +275,8 @@ int RailBottomSkip() {
 void WatchPanels(not_null<Window::SessionController*> controller) {
 	PanelValue(controller
 	) | rpl::skip(1) | rpl::on_next([=](Panel panel) {
+		controller->widget()->updateControlsGeometry();
+		controller->updateColumnLayout();
 		ShowPanelSection(controller, panel);
 	}, controller->lifetime());
 

@@ -32,26 +32,28 @@ import (
 //	p2pd firewall add      (re)create the rules; asks for admin rights (UAC) itself
 //	p2pd firewall remove   delete them
 //
-// The rules are tied to this exe's path and to the two fixed ports. They
+// Rules are tied to this exe's path and the selected listener ports. They
 // cover every network type (private, public, domain): Windows marks most
 // home Wi-Fi networks as Public, where a Private-only rule does nothing.
 // That is the same scope as Windows' popup rules and Tailscale's installer.
 
 const (
-	ruleTCP = "GB p2pd - same Wi-Fi (TCP)"
-	ruleUDP = "GB p2pd - internet (UDP)"
+	ruleTCP    = "GB p2pd - same Wi-Fi (TCP)"
+	ruleUDP    = "GB p2pd - internet (UDP)"
+	ruleDirect = "GB p2pd - direct internet (TCP)"
 )
 
 type fwCheck struct {
-	Program  string   `json:"program"`
-	TCPPort  int      `json:"tcp_port"`
-	UDPPort  int      `json:"udp_port"`
-	TCPOpen  bool     `json:"tcp_open"`
-	UDPOpen  bool     `json:"udp_open"`
-	Blocked  []string `json:"blocked,omitempty"` // Block rules that name this program
-	OK       bool     `json:"ok"`
-	Admin    bool     `json:"admin"`
-	Problems []string `json:"problems,omitempty"`
+	Program    string   `json:"program"`
+	TCPPort    int      `json:"tcp_port"`
+	UDPPort    int      `json:"udp_port"`
+	DirectOpen bool     `json:"direct_open"`
+	TCPOpen    bool     `json:"tcp_open"`
+	UDPOpen    bool     `json:"udp_open"`
+	Blocked    []string `json:"blocked,omitempty"` // Block rules that name this program
+	OK         bool     `json:"ok"`
+	Admin      bool     `json:"admin"`
+	Problems   []string `json:"problems,omitempty"`
 }
 
 func firewall(args []string) error {
@@ -62,7 +64,12 @@ func firewall(args []string) error {
 	fs := flag.NewFlagSet("firewall", flag.ExitOnError)
 	lanPort := fs.Int("lan-port", p2p.DefaultLANPort, "same-network TCP port")
 	udpPort := fs.Int("udp-port", 41642, "internet-path UDP port")
+	desktop := fs.Bool("desktop", false, "configure TCP for the desktop, without legacy UDP")
+	direct := fs.Bool("direct", false, "allow direct internet TCP on Private networks")
 	fs.Parse(args[1:])
+	if *lanPort < 1 || *lanPort > 65535 || *udpPort < 1 || *udpPort > 65535 {
+		return errors.New("firewall ports must be between 1 and 65535")
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -71,7 +78,7 @@ func firewall(args []string) error {
 
 	switch verb {
 	case "check":
-		c := fwInspect(exe, *lanPort, *udpPort)
+		c := fwInspect(exe, *lanPort, *udpPort, *desktop)
 		b, _ := json.MarshalIndent(c, "", "  ")
 		fmt.Println(string(b))
 		if !c.OK {
@@ -89,15 +96,15 @@ func firewall(args []string) error {
 			if code != 0 {
 				return fmt.Errorf("the elevated helper failed (exit code %d)", code)
 			}
-		} else if err := fwApply(verb, exe, *lanPort, *udpPort); err != nil {
+		} else if err := fwApply(verb, exe, *lanPort, *udpPort, *desktop, *direct); err != nil {
 			return err
 		}
 		if verb == "add" {
-			c := fwInspect(exe, *lanPort, *udpPort)
-			if !c.OK {
+			c := fwInspect(exe, *lanPort, *udpPort, *desktop)
+			if !c.OK || (*direct && !c.DirectOpen) {
 				return fmt.Errorf("rules were added but the check still fails: %s", strings.Join(c.Problems, "; "))
 			}
-			fmt.Printf("Windows Firewall now allows %s on TCP %d (same Wi-Fi) and UDP %d (internet), all network types.\n", exe, *lanPort, *udpPort)
+			fmt.Println("Windows Firewall rules updated.")
 		} else {
 			fmt.Println("GB p2pd firewall rules removed.")
 		}
@@ -116,19 +123,29 @@ func netsh(args ...string) error {
 	return nil
 }
 
-// fwApply runs elevated. Deleting every rule that names this program first
-// also removes Block rules Windows created when its popup was cancelled.
-func fwApply(verb, exe string, lanPort, udpPort int) error {
-	_ = netsh("delete", "rule", "name=all", "program="+exe)
-	_ = netsh("delete", "rule", "name="+ruleTCP)
-	_ = netsh("delete", "rule", "name="+ruleUDP)
+// fwApply manages only the two rules owned by GB for this installation.
+// Explicit blocks may come from an administrator and take precedence.
+func fwApply(verb, exe string, lanPort, udpPort int, desktop, direct bool) error {
+	_ = netsh("delete", "rule", "name="+ruleTCP, "program="+exe)
+	_ = netsh("delete", "rule", "name="+ruleUDP, "program="+exe)
+	if verb == "remove" || desktop {
+		_ = netsh("delete", "rule", "name="+ruleDirect, "program="+exe)
+	}
 	if verb == "remove" {
 		return nil
 	}
 	if err := netsh("add", "rule", "name="+ruleTCP, "dir=in", "action=allow", "program="+exe,
-		"protocol=TCP", "localport="+strconv.Itoa(lanPort), "profile=any", "enable=yes",
+		"protocol=TCP", "localport="+strconv.Itoa(lanPort), "remoteip=LocalSubnet", "profile=any", "enable=yes",
 		"description=GB transfers: receivers on the same Wi-Fi/LAN pull files from this PC (TLS, per-file token)."); err != nil {
 		return err
+	}
+	if desktop {
+		if !direct {
+			return nil
+		}
+		return netsh("add", "rule", "name="+ruleDirect, "dir=in", "action=allow",
+			"program="+exe, "protocol=TCP", "localport="+strconv.Itoa(lanPort),
+			"profile=private", "enable=yes", "description=GB direct internet file transfers on trusted private networks.")
 	}
 	return netsh("add", "rule", "name="+ruleUDP, "dir=in", "action=allow", "program="+exe,
 		"protocol=UDP", "localport="+strconv.Itoa(udpPort), "profile=any", "enable=yes",
@@ -138,7 +155,7 @@ func fwApply(verb, exe string, lanPort, udpPort int) error {
 // fwInspect reads the local firewall rules from the registry, which works
 // without admin rights and does not depend on the Windows display language.
 // Group-policy rules are not read.
-func fwInspect(exe string, lanPort, udpPort int) fwCheck {
+func fwInspect(exe string, lanPort, udpPort int, desktop bool) fwCheck {
 	c := fwCheck{Program: exe, TCPPort: lanPort, UDPPort: udpPort, Admin: isAdmin()}
 	k, err := registry.OpenKey(registry.LOCAL_MACHINE,
 		`SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules`, registry.QUERY_VALUE)
@@ -175,7 +192,11 @@ func fwInspect(exe string, lanPort, udpPort int) fwCheck {
 		priv := prof == "" || strings.Contains(prof, "Private")
 		proto := f["Protocol"]
 		if (proto == "" || proto == "6") && portCovered(f["LPort"], lanPort) {
-			tcp.public, tcp.private = tcp.public || pub, tcp.private || priv
+			if f["Name"] == ruleDirect && priv {
+				c.DirectOpen = true
+			} else {
+				tcp.public, tcp.private = tcp.public || pub, tcp.private || priv
+			}
 		}
 		if (proto == "" || proto == "17") && portCovered(f["LPort"], udpPort) {
 			udp.public, udp.private = udp.public || pub, udp.private || priv
@@ -186,13 +207,13 @@ func fwInspect(exe string, lanPort, udpPort int) fwCheck {
 	if !c.TCPOpen {
 		c.Problems = append(c.Problems, fmt.Sprintf("no Allow rule for TCP %d on all network types", lanPort))
 	}
-	if !c.UDPOpen {
+	if !desktop && !c.UDPOpen {
 		c.Problems = append(c.Problems, fmt.Sprintf("no Allow rule for UDP %d on all network types", udpPort))
 	}
 	if len(c.Blocked) > 0 {
 		c.Problems = append(c.Problems, "Block rules for this program: "+strings.Join(c.Blocked, ", "))
 	}
-	c.OK = c.TCPOpen && c.UDPOpen && len(c.Blocked) == 0
+	c.OK = c.TCPOpen && (desktop || c.UDPOpen) && len(c.Blocked) == 0
 	return c
 }
 

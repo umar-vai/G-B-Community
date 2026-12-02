@@ -3954,6 +3954,9 @@ bool Message::hasFromPhoto() const {
 				return channel->signatureProfiles();
 			}
 		}
+		if (delegate()->elementIsMiniChat() && item->displayFrom()) {
+			return true; // GB: reserve a sender avatar in the mini chat.
+		}
 		const auto mode = delegate()->elementChatMode();
 		if (mode != ElementChatMode::Default) {
 			return (mode == ElementChatMode::Wide);
@@ -6583,13 +6586,17 @@ QRect Message::countGeometry() const {
 	const auto wideSkip = useMoreSpace
 		? st::msgMargin.left()
 		: st::msgMargin.right();
+	const auto miniAvatar = delegate()->elementIsMiniChat() && hasFromPhoto();
 	const auto availableWidth = width()
 		- st::msgMargin.left()
-		- (centeredView ? st::msgMargin.left() : wideSkip);
+		- (centeredView ? st::msgMargin.left() : wideSkip)
+		- (miniAvatar ? st::msgPhotoSkip : 0);
 	auto contentLeft = hasRightLayout() ? wideSkip : st::msgMargin.left();
 	auto contentWidth = availableWidth;
 	if (hasFromPhoto()) {
-		contentLeft += st::msgPhotoSkip;
+		if (!miniAvatar || !outbg) {
+			contentLeft += st::msgPhotoSkip;
+		}
 		if (const auto size = rightActionSize()) {
 			contentWidth -= size->width() + (st::msgPhotoSkip - st::historyFastShareSize);
 		}
@@ -6731,6 +6738,11 @@ int Message::resizeContentGetHeight(int newWidth) {
 	auto contentWidth = newWidth
 		- st::msgMargin.left()
 		- (centeredView ? st::msgMargin.left() : wideSkip);
+	if (hasFromPhoto()) {
+		if (delegate()->elementIsMiniChat()) {
+			contentWidth -= st::msgPhotoSkip;
+		}
+	}
 	if (hasFromPhoto()) {
 		if (const auto size = rightActionSize()) {
 			contentWidth -= size->width() + (st::msgPhotoSkip - st::historyFastShareSize);

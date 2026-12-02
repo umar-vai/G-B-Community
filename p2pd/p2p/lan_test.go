@@ -1,8 +1,14 @@
 package p2p
 
 import (
+	"context"
+	"encoding/json"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -143,5 +149,114 @@ func TestInviteV2RoundTrip(t *testing.T) {
 	in.LAN, in.Cert = nil, ""
 	if _, err := ParseInvite(in.Encode()); err == nil {
 		t.Fatal("accepted an invite with no address")
+	}
+}
+
+// The desktop firewall helper reads the bound port from the local status API.
+// Links must carry that same port when the configured port is already in use.
+func TestLANInviteUsesBoundFallbackPort(t *testing.T) {
+	busy, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer busy.Close()
+	base := t.TempDir()
+	sender, err := NewNode(Config{
+		DataDir:     filepath.Join(base, "sender"),
+		DownloadDir: filepath.Join(base, "sender", "downloads"),
+		APIAddr:     "127.0.0.1:0",
+		LANListen:   busy.Addr().String(),
+		LANHosts:    []string{"127.0.0.1"},
+		Logf:        t.Logf,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sender.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer sender.Close()
+	receiver := newLANNode(t, filepath.Join(base, "receiver"), false)
+	defer receiver.Close()
+	file, sum := randomFile(t, base, 96<<10)
+	_, link, err := sender.CreateOffer(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invite, err := ParseInvite(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := httptest.NewRecorder()
+	sender.apiStatus(status, httptest.NewRequest(http.MethodGet, "/api/status", nil))
+	var got struct {
+		LAN struct {
+			Port  int      `json:"port"`
+			Addrs []string `json:"addrs"`
+		} `json:"lan"`
+	}
+	if err := json.Unmarshal(status.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(got.LAN.Port))
+	if got.LAN.Port == 0 || addr == busy.Addr().String() ||
+		!reflect.DeepEqual(got.LAN.Addrs, []string{addr}) ||
+		!reflect.DeepEqual(invite.LAN, got.LAN.Addrs) {
+		t.Fatalf("status and invite must agree on the bound fallback port: %+v, %v", got.LAN, invite.LAN)
+	}
+	download, err := receiver.StartDownload(link, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := waitState(t, download, StateCompleted, 10*time.Second)
+	if fileSum(t, view.FinalPath) != sum {
+		t.Fatal("received file differs")
+	}
+}
+
+func TestDirectInternetUsesPinnedTLSAfterLAN(t *testing.T) {
+	base := t.TempDir()
+	sender := newLANNode(t, filepath.Join(base, "sender"), false)
+	defer sender.Close()
+	receiver := newLANNode(t, filepath.Join(base, "receiver"), false)
+	defer receiver.Close()
+	path, _ := randomFile(t, base, 8192)
+	_, token, err := sender.CreateOffer(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invite, err := ParseInvite(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Test the routing logic over loopback. The production parser only
+	// accepts public addresses as internet candidates.
+	invite.WAN = invite.LAN
+	chosen, _, err := receiver.pickRoute(context.Background(), invite)
+	if err != nil || chosen.kind != RouteLAN {
+		t.Fatalf("preferred LAN route: %v, %v", chosen.kind, err)
+	}
+	invite.LAN = nil
+	chosen, manifest, err := receiver.pickRoute(context.Background(), invite)
+	if err != nil || chosen.kind != RouteInternet || manifest.Size != 8192 {
+		t.Fatalf("direct internet fallback: %v, %v, %v", chosen.kind, manifest, err)
+	}
+	invite.Cert = strings.Repeat("00", 32)
+	if _, _, err := receiver.pickRoute(context.Background(), invite); err == nil {
+		t.Fatal("wrong TLS fingerprint accepted on internet path")
+	}
+}
+
+func TestInternetInviteRejectsPrivateEndpoints(t *testing.T) {
+	invite := Invite{V: 2, Cert: strings.Repeat("ab", 32), ID: "offer", Token: "token", Size: 1}
+	for _, bad := range []string{"127.0.0.1:38492", "192.168.0.5:38492", "100.64.0.8:38492", "[::1]:38492", "example.org:38492"} {
+		invite.WAN = []string{bad}
+		if _, err := ParseInvite(invite.Encode()); err == nil {
+			t.Errorf("accepted %q as an internet endpoint", bad)
+		}
+	}
+	invite.WAN = []string{"[2001:4860::1]:38492"}
+	if _, err := ParseInvite(invite.Encode()); err != nil {
+		t.Fatal(err)
 	}
 }

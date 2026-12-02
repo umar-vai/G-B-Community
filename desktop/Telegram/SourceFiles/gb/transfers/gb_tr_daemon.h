@@ -37,6 +37,7 @@ struct ReceiveRow {
 	QString dir;
 	QString finalPath;
 	QString inviteId;
+	QString inviteTokenHash;
 	int64 size = 0;
 	int64 received = 0;
 	float64 progress = 0.;
@@ -83,9 +84,10 @@ struct Status {
 	QString firewallProblem;
 	QString engineError;
 	QStringList lanAddrs;
-	QString networkState; // off, connecting, needs_login, running, failed
-	QString loginUrl;
-	QString networkError;
+	int lanPort = 0;
+	bool lanFirewallOpen = false;
+	bool directFirewallOpen = false;
+	bool directInternet = false;
 	QString downloadDir;
 };
 
@@ -94,6 +96,15 @@ struct Status {
 class Daemon final : public QObject {
 public:
 	static Daemon &Instance();
+
+	struct MapPeer {
+		uint64 account = 0;
+		uint64 user = 0;
+		QString inviteId;
+		bool sending = false;
+	};
+	void trackMapPeer(MapPeer peer);
+	[[nodiscard]] const std::vector<MapPeer> &mapPeers() const { return _mapPeers; }
 
 	void ensureStarted();
 	void restart();
@@ -117,18 +128,6 @@ public:
 	// While a Transfers page is visible, poll every second.
 	void setWatching(bool watching);
 
-	[[nodiscard]] bool internetEnabled() const {
-		return _internet;
-	}
-	void setInternetEnabled(bool enabled);
-
-	// A reusable Tailscale auth key ("join key") so a PC joins the test
-	// network without a browser sign-in. Passed to p2pd as TS_AUTHKEY.
-	[[nodiscard]] bool hasJoinKey() const {
-		return !_joinKey.isEmpty();
-	}
-	void setJoinKey(const QString &key);
-
 	// Re-reads the firewall rules (fast, no admin rights needed).
 	FirewallState checkFirewall();
 	// True once per install: the first-run "allow in firewall" question
@@ -136,7 +135,7 @@ public:
 	[[nodiscard]] bool shouldAskFirewall();
 	void setFirewallAsked();
 	// Runs "p2pd firewall add", which shows Windows' admin (UAC) prompt.
-	void fixFirewall(Fn<void(bool ok, QString error)> done);
+	void fixFirewall(bool direct, Fn<void(bool ok, QString error)> done);
 
 	void createOffer(
 		const QString &path,
@@ -158,6 +157,7 @@ public:
 	void addPending(const QString &link, const QString &from, TimeId date);
 	void removePending(const QString &link);
 	[[nodiscard]] bool isReceiving(const InviteInfo &info) const;
+	[[nodiscard]] const ReceiveRow *receiveRow(const InviteInfo &info) const;
 
 private:
 	Daemon();
@@ -190,13 +190,13 @@ private:
 	std::vector<ReceiveRow> _receiving;
 	std::vector<SendRow> _sending;
 	std::vector<PendingRow> _pending;
+	std::vector<MapPeer> _mapPeers;
 	base::flat_map<QString, std::pair<int64, crl::time>> _servedSamples;
 	QStringList _handled;
-	QString _joinKey;
-	bool _internet = false;
 	bool _firewallAsked = false;
 	bool _started = false;
 	bool _polling = false;
+	bool _pollAgain = false;
 	int _watching = 0;
 	rpl::event_stream<> _updates;
 

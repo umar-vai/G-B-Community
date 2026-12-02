@@ -36,7 +36,7 @@ env:
 jobs:
   libs:
     name: Libraries
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 355
     permissions:
       contents: read
@@ -60,7 +60,7 @@ jobs:
         id: key
         shell: bash
         run: |
-          hash=$( (cat gb/src/desktop/Telegram/build/prepare/prepare.py; echo "$SDK $QT win64 v1") | sha256sum | cut -c1-24)
+          hash=$( (cat gb/src/desktop/Telegram/build/prepare/prepare.py; echo "$SDK $QT win64 vs2022 v2") | sha256sum | cut -c1-24)
           echo "key=gbwin-libs-$hash" >> "$GITHUB_OUTPUT"
 
       # lookup-only: when the full cache exists there is nothing to do here.
@@ -163,7 +163,7 @@ jobs:
   build:
     name: Build app
     needs: libs
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 355
     outputs:
       release: ${{ steps.api.outputs.release }}
@@ -264,6 +264,11 @@ jobs:
           $ErrorActionPreference = 'Stop'
           choco install innosetup --no-progress -y
           & "$env:GITHUB_WORKSPACE\gb\src\installer\build-installer.ps1"
+          $installerDir = "$env:GITHUB_WORKSPACE\gb\src\.cache\installer"
+          $installer = Get-ChildItem -LiteralPath $installerDir -Filter '*.exe'
+          if (@($installer).Count -ne 1) { throw 'Expected one fresh installer' }
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer.FullName).Hash.ToLowerInvariant()
+          "$hash  $($installer.Name)" | Set-Content -Encoding ascii "$($installer.FullName).sha256"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -274,7 +279,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: windows-installer
-          path: gb/src/.cache/installer/*.exe
+          path: |
+            gb/src/.cache/installer/*.exe
+            gb/src/.cache/installer/*.exe.sha256
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14

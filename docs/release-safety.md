@@ -21,3 +21,9 @@ The existing desktop pipeline can publish an update from main if the version is 
 If a gate fails, retain the current published build. If a regression appears after a release, stop further publishing, preserve diagnostic evidence without secrets, and use the established rollback procedure after verifying the old artifact and data compatibility. Do not blindly lower the monotonic updater version or roll back D1 schema. Record the incident and fix separately.
 
 Documentation-only changes outside the existing deployment path filters do not intentionally trigger these pipelines. Verify the commit diff and Actions history after changes.
+
+## Public release record
+
+After verifying the signed update and installer, associate the release with the exact source tag. Publish the tested Windows installer, its SHA-256 checksum, platform requirements, release notes and source links together. Preserve the prior verified download for rollback. Do not link Actions artifacts with short retention as canonical downloads.
+
+For LAN and chat changes, use the [two-PC acceptance test](lan-transfer-validation.md) before publishing.

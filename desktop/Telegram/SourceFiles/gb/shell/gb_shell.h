@@ -32,7 +32,9 @@ namespace GB::Shell {
 	int railWidth);
 
 // How much of the body's width the intel column takes on the right.
-[[nodiscard]] int RightSkip(int bodyWidth);
+[[nodiscard]] int RightSkip(
+	not_null<const Window::SessionController*> controller,
+	int bodyWidth);
 
 // How much of the body's bottom the status bar takes (the rail stops above).
 [[nodiscard]] int RailBottomSkip();

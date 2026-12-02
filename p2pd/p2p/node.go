@@ -37,11 +37,12 @@ type Config struct {
 }
 
 type Node struct {
-	cfg    Config
-	ctx    context.Context
-	cancel context.CancelFunc
-	offers *offerStore
-	dl     *downloadStore
+	cfg             Config
+	ctx             context.Context
+	cancel          context.CancelFunc
+	offers          *offerStore
+	dl              *downloadStore
+	downloadStartMu sync.Mutex
 
 	wanMu      sync.RWMutex
 	wan        Transport
@@ -62,7 +63,7 @@ type Node struct {
 	apiKey     string
 	closing    atomic.Bool
 	wg         sync.WaitGroup
-	chunkDelay time.Duration // tests only: slow the sender down
+	chunkDelay atomic.Int64 // test-only delay, in nanoseconds
 }
 
 // APIInfo is written to DataDir/api.json so local clients (the GB desktop
